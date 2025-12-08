@@ -187,15 +187,19 @@ export default function AdminValoresReferenciaPage() {
       {/* =================================================================== */}
       {/* HEADER */}
       {/* =================================================================== */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold gradient-text flex items-center gap-2">
-            <DollarSign className="w-7 h-7" />
-            Valores de Referência
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerencie os valores de pontos (R$) para cada código de referência
-          </p>
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+          <div className="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-primary to-primary-light shadow-lg shadow-primary/30 flex-shrink-0">
+            <DollarSign className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold gradient-text whitespace-nowrap">
+              Valores de Referência
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1 whitespace-nowrap">
+              Gerencie os valores de pontos (R$) para cada código de referência
+            </p>
+          </div>
         </div>
 
         <button

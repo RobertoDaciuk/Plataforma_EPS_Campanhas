@@ -42,7 +42,7 @@ export class CampanhaService {
    * Construtor do serviço.
    * * @param prisma - Serviço Prisma para acesso ao banco de dados
    */
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   /**
    * Cria uma campanha completa com toda sua estrutura aninhada.
@@ -94,13 +94,14 @@ export class CampanhaService {
         descricao: dto.descricao,
         dataInicio,
         dataFim,
-  // Campo `moedinhasPorCartela` removido do schema (moedinhas descontinuadas).
+        // Campo `moedinhasPorCartela` removido do schema (moedinhas descontinuadas).
         pontosReaisMaximo: dto.pontosReaisMaximo,
         percentualGerente: dto.percentualGerente,
         status: 'ATIVA',
         paraTodasOticas: dto.paraTodasOticas ?? false, // Default false se omitido
         tipoPedido: dto.tipoPedido ?? 'OS_OP_EPS', // Default OS_OP_EPS
         regras: dto.regras,
+        tags: dto.tags || [], // Tags da campanha
         // planilhaProdutosUrl removido (Sprint 21): produtos agora são sempre por requisito
         imagemCampanha16x9Url: dto.imagemCampanha16x9Url,
         imagemCampanha1x1Url: dto.imagemCampanha1x1Url,
@@ -431,18 +432,195 @@ export class CampanhaService {
     // Totais monetários/virtuais
     // Funcionalidade de moedinhas descontinuada: manter totalMoedinhasDistribuidas = 0
     const totalMoedinhasDistribuidas = 0;
-    
-    // CORRIGIDO: Soma os valores FINAIS com eventos (valorFinalComEvento) para refletir o total real distribuído
-    // Usa valorFinalComEvento quando disponível, senão usa valorPontosReaisRecebido (fallback)
+
+    // Obter percentual de comissão do gerente da campanha
+    const percentualGerente = campanha.percentualGerente
+      ? (typeof campanha.percentualGerente === 'object' && 'toNumber' in campanha.percentualGerente
+        ? (campanha.percentualGerente as any).toNumber()
+        : Number(campanha.percentualGerente))
+      : 0;
+
+    // ========================================================================
+    // QUERIES COMPLETAS PARA CÁLCULOS CORRETOS (não limitadas a 200 envios)
+    // ========================================================================
+
+    // 1. Saldo Reservado: Total de pontos bloqueados (vendas validadas aguardando conclusão de cartela)
+    // Critérios: status = VALIDADO E pontosAdicionadosAoSaldo = false
+    // Nota: Para analytics de campanha específica, não filtramos por status da campanha
+    // pois queremos ver o saldo reservado desta campanha específica mesmo se encerrada
+    const enviosReservados = await this.prisma.envioVenda.findMany({
+      where: {
+        campanhaId: id,
+        status: 'VALIDADO',
+        pontosAdicionadosAoSaldo: false,
+      },
+      select: {
+        valorFinalComEvento: true,
+        valorPontosReaisRecebido: true,
+      },
+    });
+
+    const saldoReservado = enviosReservados.reduce((acc, e) => {
+      const valorFinal = Number(e.valorFinalComEvento || e.valorPontosReaisRecebido || 0);
+      return acc + valorFinal;
+    }, 0);
+
+    // 2. Pontos Liberados: Total de pontos disponíveis (já adicionados ao saldo mas não liquidados)
+    // Critérios: status = VALIDADO, pontosAdicionadosAoSaldo = true, pontosLiquidados = false
+    // Inclui comissão do gerente
+    const enviosLiberados = await this.prisma.envioVenda.findMany({
+      where: {
+        campanhaId: id,
+        status: 'VALIDADO',
+        pontosAdicionadosAoSaldo: true,
+        pontosLiquidados: false,
+      },
+      select: {
+        valorPontosReaisRecebido: true,
+        valorFinalComEvento: true, // ✅ NOVO
+        vendedor: {
+          select: {
+            id: true,
+            papel: true,
+            gerenteId: true,
+          },
+        },
+      },
+    });
+
+    let pontosLiberados = 0;
+    const gerentesComissao = new Map<string, number>(); // Map<gerenteId, totalComissao>
+
+    for (const envio of enviosLiberados) {
+      const valorBase = Number(envio.valorPontosReaisRecebido || 0);
+
+      // Se for vendedor, adiciona os pontos dele
+      if (envio.vendedor.papel === 'VENDEDOR') {
+        pontosLiberados += valorBase;
+
+        // Calcula comissão do gerente (se houver)
+        if (envio.vendedor.gerenteId && percentualGerente > 0) {
+          // ✅ CORREÇÃO: Comissão sobre valor FINAL (com multiplicador)
+          const valorFinal = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+          const comissaoGerente = valorFinal * percentualGerente;
+          const gerenteId = envio.vendedor.gerenteId;
+          gerentesComissao.set(gerenteId, (gerentesComissao.get(gerenteId) || 0) + comissaoGerente);
+        }
+      }
+    }
+
+    // Adiciona comissões dos gerentes
+    for (const comissao of gerentesComissao.values()) {
+      pontosLiberados += comissao;
+    }
+
+    // 3. Pontos Totais (com Eventos): Mesmo que Pontos Liberados, mas usando valorFinalComEvento para vendedores
+    // Gerente não ganha multiplicadores, então usa apenas valorPontosReaisRecebido * percentualGerente
+    const enviosComEventos = await this.prisma.envioVenda.findMany({
+      where: {
+        campanhaId: id,
+        status: 'VALIDADO',
+        pontosAdicionadosAoSaldo: true,
+        pontosLiquidados: false,
+      },
+      select: {
+        valorFinalComEvento: true,
+        valorPontosReaisRecebido: true,
+        vendedor: {
+          select: {
+            id: true,
+            papel: true,
+            gerenteId: true,
+          },
+        },
+      },
+    });
+
+    let pontosTotaisComEventos = 0;
+    const gerentesComissaoEventos = new Map<string, number>();
+
+    for (const envio of enviosComEventos) {
+      if (envio.vendedor.papel === 'VENDEDOR') {
+        // Vendedor ganha com multiplicadores
+        const valorComEvento = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+        pontosTotaisComEventos += valorComEvento;
+
+        // Gerente ganha comissão sobre valor FINAL (com multiplicadores)
+        if (envio.vendedor.gerenteId && percentualGerente > 0) {
+          // ✅ CORREÇÃO: Comissão sobre valor FINAL (com multiplicador)
+          const valorComEvento = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+          const comissaoGerente = valorComEvento * percentualGerente;
+          const gerenteId = envio.vendedor.gerenteId;
+          gerentesComissaoEventos.set(gerenteId, (gerentesComissaoEventos.get(gerenteId) || 0) + comissaoGerente);
+        }
+      }
+    }
+
+    // Adiciona comissões dos gerentes (sem multiplicadores)
+    for (const comissao of gerentesComissaoEventos.values()) {
+      pontosTotaisComEventos += comissao;
+    }
+
+    // 4. Valor Total Distribuído: Soma de todos os envios já liquidados (pagos) desta campanha
+    // Critérios: status = VALIDADO, pontosAdicionadosAoSaldo = true, pontosLiquidados = true
+    // Inclui comissão do gerente
+    const enviosLiquidados = await this.prisma.envioVenda.findMany({
+      where: {
+        campanhaId: id,
+        status: 'VALIDADO',
+        pontosAdicionadosAoSaldo: true,
+        pontosLiquidados: true,
+      },
+      select: {
+        valorPontosReaisRecebido: true,
+        valorFinalComEvento: true, // ✅ NOVO
+        vendedor: {
+          select: {
+            id: true,
+            papel: true,
+            gerenteId: true,
+          },
+        },
+      },
+    });
+
+    let valorTotalDistribuido = 0;
+    const gerentesComissaoLiquidados = new Map<string, number>();
+
+    for (const envio of enviosLiquidados) {
+      const valorBase = Number(envio.valorPontosReaisRecebido || 0);
+
+      // Se for vendedor, adiciona os pontos dele
+      if (envio.vendedor.papel === 'VENDEDOR') {
+        valorTotalDistribuido += valorBase;
+
+        // Calcula comissão do gerente (se houver)
+        if (envio.vendedor.gerenteId && percentualGerente > 0) {
+          // ✅ CORREÇÃO: Comissão sobre valor FINAL (com multiplicador)
+          const valorFinal = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+          const comissaoGerente = valorFinal * percentualGerente;
+          const gerenteId = envio.vendedor.gerenteId;
+          gerentesComissaoLiquidados.set(gerenteId, (gerentesComissaoLiquidados.get(gerenteId) || 0) + comissaoGerente);
+        }
+      }
+    }
+
+    // Adiciona comissões dos gerentes
+    for (const comissao of gerentesComissaoLiquidados.values()) {
+      valorTotalDistribuido += comissao;
+    }
+
+    // Mantém cálculo antigo para compatibilidade (usado apenas para exibição no ranking)
     const totalPontosReaisDistribuidos = enviosDetalhados
       .filter(e => e.status === 'VALIDADO')
       .reduce((acc, e: any) => {
         const valorFinal = Number(e.valorFinalComEvento || e.valorPontosReaisRecebido || 0);
         return acc + valorFinal;
       }, 0);
+
     const taxaConversao = totalEnvios > 0 ? (totalValidados / totalEnvios) * 100 : 0;
 
-    // Ranking por vendedor
+    // Ranking por vendedor - Estatísticas básicas
     const rankingMap = new Map<string, any>();
     for (const e of enviosDetalhados) {
       const key = e.vendedor.id;
@@ -457,7 +635,7 @@ export class CampanhaService {
           totalEmAnalise: 0,
           totalConflito: 0,
           totalMoedinhasGanhas: 0,
-          totalPontosReaisGanhos: 0,
+          totalPontosReaisGanhos: 0, // Será calculado abaixo com query completa
         });
       }
       const r = rankingMap.get(key);
@@ -465,10 +643,6 @@ export class CampanhaService {
       switch (e.status) {
         case 'VALIDADO':
           r.totalValidados += 1;
-          // CORRIGIDO: Soma valorFinalComEvento (com multiplicador) em vez de apenas valorPontosReaisRecebido
-          // Isso garante que o ranking reflita os valores reais ganhos pelos vendedores (com bônus de eventos)
-          const valorComEvento = Number((e as any).valorFinalComEvento || (e as any).valorPontosReaisRecebido || 0);
-          r.totalPontosReaisGanhos += valorComEvento;
           break;
         case 'REJEITADO':
           r.totalRejeitados += 1;
@@ -481,6 +655,43 @@ export class CampanhaService {
           break;
       }
     }
+
+    // Calcular Ganho Total para cada vendedor (pontos pagos + pontos disponíveis, sem pendentes)
+    // Query completa de todos os envios com pontosAdicionadosAoSaldo = true (pagos + disponíveis)
+    // IMPORTANTE: pontosAdicionadosAoSaldo = true significa que a cartela foi completada e os pontos foram adicionados ao saldo
+    // Isso exclui automaticamente pontos pendentes (pontosAdicionadosAoSaldo = false)
+    const enviosGanhos = await this.prisma.envioVenda.findMany({
+      where: {
+        campanhaId: id,
+        status: 'VALIDADO',
+        pontosAdicionadosAoSaldo: true, // Inclui pagos (pontosLiquidados = true) e disponíveis (pontosLiquidados = false), exclui pendentes
+      },
+      select: {
+        valorFinalComEvento: true,
+        valorPontosReaisRecebido: true,
+        vendedor: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    });
+
+    // Calcular ganho total por vendedor
+    // Usa valorFinalComEvento quando disponível (com multiplicadores), senão usa valorPontosReaisRecebido
+    const ganhosPorVendedor = new Map<string, number>();
+    for (const envio of enviosGanhos) {
+      const vendedorId = envio.vendedor.id;
+      // Usa valorFinalComEvento (com eventos) quando disponível, senão usa valorPontosReaisRecebido
+      const valor = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+      ganhosPorVendedor.set(vendedorId, (ganhosPorVendedor.get(vendedorId) || 0) + valor);
+    }
+
+    // Atualizar ranking com ganho total
+    for (const vendedor of rankingMap.values()) {
+      vendedor.totalPontosReaisGanhos = ganhosPorVendedor.get(vendedor.vendedorId) || 0;
+    }
+
     // Ordena por total de Pontos Reais ganhos (R$)
     const rankingVendedores = Array.from(rankingMap.values()).sort(
       (a, b) => b.totalPontosReaisGanhos - a.totalPontosReaisGanhos,
@@ -511,7 +722,11 @@ export class CampanhaService {
       totalConflito,
       taxaConversao,
       totalMoedinhasDistribuidas,
-      totalPontosReaisDistribuidos,
+      totalPontosReaisDistribuidos, // Mantido para compatibilidade (ranking)
+      saldoReservado, // Total de pontos bloqueados (vendas validadas aguardando conclusão de cartela)
+      pontosLiberados, // Total de pontos disponíveis (já adicionados ao saldo, não liquidados) + comissão gerente
+      pontosTotaisComEventos, // Total de pontos com eventos (vendedores com multiplicadores, gerente sem) + comissão gerente
+      valorTotalDistribuido, // Total já pago em lotes processados
       rankingVendedores,
       evolucaoTemporal,
       envios: enviosDetalhados.map((e) => ({
@@ -639,8 +854,8 @@ export class CampanhaService {
       return campanhaCompleta;
     }
 
-  const cartelasDaCampanha = campanhaCompleta.cartelas ?? [];
-  const totalCartelasDefinidas = cartelasDaCampanha.length;
+    const cartelasDaCampanha = campanhaCompleta.cartelas ?? [];
+    const totalCartelasDefinidas = cartelasDaCampanha.length;
 
     if (totalCartelasDefinidas === 0) {
       return {
@@ -787,7 +1002,7 @@ export class CampanhaService {
 
     return campanha;
   }
-  
+
   /**
    * Edição avançada de campanha (Sprint 19.5).
    * 
@@ -847,6 +1062,7 @@ export class CampanhaService {
         'percentualGerente',
         'tipoPedido',
         'regras',
+        'tags',
         'planilhaProdutosUrl',
         'imagemCampanha16x9Url',
         'imagemCampanha1x1Url',
@@ -1175,13 +1391,80 @@ export class CampanhaService {
   }
 
   /**
-   * Atualiza produtos de um requisito específico (Sprint 21).
+   * Verifica o status de múltiplos produtos (usados em validações ou não).
+   * 
+   * @param requisitoId - UUID do requisito
+   * @param codigosRef - Lista de códigos de referência a verificar
+   * @returns Status de cada produto (foi usado, pode editar, pode remover)
+   */
+  async verificarProdutosUsados(
+    requisitoId: string,
+    codigosRef: string[],
+  ): Promise<any> {
+    // Buscar requisito com campanha
+    const requisito = await this.prisma.requisitoCartela.findUnique({
+      where: { id: requisitoId },
+      include: {
+        regraCartela: {
+          include: {
+            campanha: true,
+          },
+        },
+      },
+    });
+
+    if (!requisito) {
+      throw new NotFoundException(`Requisito com ID ${requisitoId} não encontrado`);
+    }
+
+    const campanhaId = requisito.regraCartela.campanhaId;
+
+    // Verificar vendas validadas para cada código
+    const produtosStatus = await Promise.all(
+      codigosRef.map(async (codigoRef) => {
+        const countVendasValidadas = await this.prisma.envioVenda.count({
+          where: {
+            campanhaId,
+            codigoReferenciaUsado: codigoRef,
+            status: 'VALIDADO',
+          },
+        });
+
+        const foiUsado = countVendasValidadas > 0;
+        const podeEditar = !foiUsado;
+        const podeRemover = !foiUsado;
+
+        return {
+          codigoRef,
+          foiUsado,
+          countVendasValidadas,
+          podeEditar,
+          podeRemover,
+        };
+      }),
+    );
+
+    const totalUsados = produtosStatus.filter((p) => p.foiUsado).length;
+    const totalEditaveis = produtosStatus.filter((p) => p.podeEditar).length;
+
+    return {
+      produtos: produtosStatus,
+      total: produtosStatus.length,
+      totalUsados,
+      totalEditaveis,
+    };
+  }
+
+  /**
+   * Atualiza produtos de um requisito específico (Sprint 21 - Edição Granular).
    *
-   * Permite ao Admin adicionar/remover produtos de um requisito existente.
-   * Valida se não há vendas validadas usando os produtos atuais.
+   * Permite ao Admin adicionar/editar/remover produtos de forma seletiva:
+   * - Adicionar: Sempre permitido (novos códigos)
+   * - Editar: Apenas produtos que NÃO foram usados em validações
+   * - Remover: Apenas produtos que NÃO foram usados em validações
    *
    * @param requisitoId - UUID do requisito
-   * @param dto - Dados dos produtos (importSessionId ou produtos[])
+   * @param dto - Dados dos produtos (granular ou compatibilidade com método antigo)
    * @param usuario - Dados do admin que está fazendo a edição
    * @returns Requisito atualizado com novos produtos
    *
@@ -1190,7 +1473,15 @@ export class CampanhaService {
    */
   async atualizarProdutosRequisito(
     requisitoId: string,
-    dto: { importSessionId?: string; produtos?: Array<{ codigoRef: string; pontosReais: number }> },
+    dto: {
+      // ✅ NOVO: Edição granular
+      adicionar?: Array<{ codigoRef: string; pontosReais: number }>;
+      editar?: Array<{ codigoRef: string; pontosReais: number }>;
+      remover?: string[];
+      // ✅ COMPATIBILIDADE: Método antigo (substituição completa)
+      importSessionId?: string;
+      produtos?: Array<{ codigoRef: string; pontosReais: number }>;
+    },
     usuario: { id: string; email: string },
   ): Promise<any> {
     this.logger.log(`Atualizando produtos do requisito ${requisitoId} (Admin: ${usuario.email})`);
@@ -1213,22 +1504,135 @@ export class CampanhaService {
     }
 
     const campanhaId = requisito.regraCartela.campanhaId;
+    const produtosAtuais = requisito.produtos;
 
+    // ✅ NOVO: Modo granular (adicionar/editar/remover)
+    const isModoGranular = !!(dto.adicionar || dto.editar || dto.remover);
+
+    if (isModoGranular) {
+      // Validar produtos a editar (não podem ter sido usados)
+      if (dto.editar && dto.editar.length > 0) {
+        const codigosAEditar = dto.editar.map((p) => p.codigoRef);
+        const produtosUsados = await this.verificarProdutosUsados(requisitoId, codigosAEditar);
+        
+        const produtosBloqueados = produtosUsados.produtos.filter((p) => p.foiUsado);
+        if (produtosBloqueados.length > 0) {
+          throw new BadRequestException(
+            `Não é possível editar os seguintes produtos pois foram usados em validações: ${produtosBloqueados.map((p) => `${p.codigoRef} (${p.countVendasValidadas} venda(s))`).join(', ')}`,
+          );
+        }
+      }
+
+      // Validar produtos a remover (não podem ter sido usados)
+      if (dto.remover && dto.remover.length > 0) {
+        const produtosUsados = await this.verificarProdutosUsados(requisitoId, dto.remover);
+        
+        const produtosBloqueados = produtosUsados.produtos.filter((p) => p.foiUsado);
+        if (produtosBloqueados.length > 0) {
+          throw new BadRequestException(
+            `Não é possível remover os seguintes produtos pois foram usados em validações: ${produtosBloqueados.map((p) => `${p.codigoRef} (${p.countVendasValidadas} venda(s))`).join(', ')}`,
+          );
+        }
+      }
+
+      // Executar em transação
+      return this.prisma.$transaction(async (tx) => {
+        // 1. Remover produtos
+        if (dto.remover && dto.remover.length > 0) {
+          await tx.produtoRequisito.deleteMany({
+            where: {
+              requisitoId,
+              codigoRef: { in: dto.remover },
+            },
+          });
+          this.logger.log(`🗑️ ${dto.remover.length} produto(s) removido(s)`);
+        }
+
+        // 2. Editar produtos (atualizar pontosReais)
+        if (dto.editar && dto.editar.length > 0) {
+          for (const produto of dto.editar) {
+            await tx.produtoRequisito.updateMany({
+              where: {
+                requisitoId,
+                codigoRef: produto.codigoRef,
+              },
+              data: {
+                pontosReais: produto.pontosReais,
+              },
+            });
+          }
+          this.logger.log(`✏️ ${dto.editar.length} produto(s) editado(s)`);
+        }
+
+        // 3. Adicionar novos produtos
+        if (dto.adicionar && dto.adicionar.length > 0) {
+          // Verificar quais já existem para evitar duplicatas
+          const codigosExistentes = produtosAtuais.map((p) => p.codigoRef);
+          const produtosNovos = dto.adicionar.filter(
+            (p) => !codigosExistentes.includes(p.codigoRef),
+          );
+
+          if (produtosNovos.length > 0) {
+            await tx.produtoRequisito.createMany({
+              data: produtosNovos.map((produto) => ({
+                requisitoId,
+                codigoRef: produto.codigoRef,
+                pontosReais: produto.pontosReais,
+              })),
+              skipDuplicates: true,
+            });
+            this.logger.log(`➕ ${produtosNovos.length} novo(s) produto(s) adicionado(s)`);
+          }
+        }
+
+        // Registrar no histórico
+        const produtosFinais = await tx.produtoRequisito.count({
+          where: { requisitoId },
+        });
+
+        await tx.historicoCampanha.create({
+          data: {
+            campanhaId,
+            adminId: usuario.id,
+            tipo: 'EDICAO',
+            alteracoes: [{
+              campo: 'produtosRequisito',
+              requisitoId,
+              tipo: 'granular',
+              produtosAdicionados: dto.adicionar?.length || 0,
+              produtosEditados: dto.editar?.length || 0,
+              produtosRemovidos: dto.remover?.length || 0,
+              produtosAnteriores: produtosAtuais.length,
+              produtosNovos: produtosFinais,
+            }],
+          },
+        });
+
+        // Retornar requisito atualizado
+        return tx.requisitoCartela.findUnique({
+          where: { id: requisitoId },
+          include: {
+            produtos: true,
+            condicoes: true,
+          },
+        });
+      });
+    }
+
+    // ✅ COMPATIBILIDADE: Método antigo (substituição completa)
     // Verificar se algum produto atual tem vendas validadas
-    const produtosAtuais = requisito.produtos.map(p => p.codigoRef);
-
     if (produtosAtuais.length > 0) {
       const countVendasValidadas = await this.prisma.envioVenda.count({
         where: {
           campanhaId,
-          codigoReferenciaUsado: { in: produtosAtuais },
+          codigoReferenciaUsado: { in: produtosAtuais.map((p) => p.codigoRef) },
           status: 'VALIDADO',
         },
       });
 
       if (countVendasValidadas > 0) {
         throw new BadRequestException(
-          `Não é possível atualizar produtos deste requisito pois existem ${countVendasValidadas} venda(s) validada(s) usando os produtos atuais.`,
+          `Não é possível atualizar produtos deste requisito pois existem ${countVendasValidadas} venda(s) validada(s) usando os produtos atuais. Use a edição granular (adicionar/editar/remover) para modificar apenas produtos não usados.`,
         );
       }
     }

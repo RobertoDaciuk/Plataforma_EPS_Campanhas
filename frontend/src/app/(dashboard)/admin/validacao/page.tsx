@@ -720,7 +720,7 @@ export default function ValidacaoPage() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-2xl md:rounded-3xl p-6 md:p-10
+        className="relative overflow-hidden rounded-2xl md:rounded-3xl p-4 sm:p-6
                    bg-gradient-to-br from-primary/10 via-primary/5 to-transparent
                    border border-primary/20 backdrop-blur-sm"
       >
@@ -728,41 +728,40 @@ export default function ValidacaoPage() {
         <div className="absolute top-0 right-0 w-48 md:w-64 h-48 md:h-64 bg-primary/10 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 left-0 w-32 md:w-48 h-32 md:h-48 bg-purple-500/10 rounded-full blur-3xl -z-10" />
 
-        <div className="relative flex flex-col sm:flex-row items-start gap-4 md:gap-6">
+        <div className="relative flex items-center gap-3 sm:gap-4">
           {/* Ícone */}
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-            className="flex items-center justify-center w-16 h-16 md:w-20 md:h-20 rounded-2xl
+            className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-xl
                        bg-gradient-to-br from-primary to-primary-light
-                       shadow-lg shadow-primary/30"
+                       shadow-lg shadow-primary/30 flex-shrink-0"
           >
-            <FileSpreadsheet className="w-8 h-8 md:w-10 md:h-10 text-primary-foreground" />
+            <FileSpreadsheet className="w-6 h-6 sm:w-7 sm:h-7 text-primary-foreground" />
           </motion.div>
 
           {/* Texto */}
-          <div className="flex-1 space-y-2 md:space-y-3">
+          <div className="flex-1 min-w-0">
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.3, duration: 0.5 }}
-              className="flex items-center gap-2 md:gap-3 flex-wrap"
+              className="flex items-center gap-2 sm:gap-3"
             >
-              <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-foreground tracking-tight">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight whitespace-nowrap">
                 Validação de <span className="text-gradient">Campanhas</span>
               </h1>
-              <Sparkles className="w-5 h-5 md:w-6 md:h-6 text-primary animate-pulse" />
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-pulse flex-shrink-0" />
             </motion.div>
 
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4, duration: 0.5 }}
-              className="text-sm md:text-base lg:text-lg text-muted-foreground leading-relaxed max-w-3xl"
+              className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap mt-1"
             >
               Processe planilhas de vendas com validação automática de CNPJ, regras de negócio e cálculo de pontos.
-              Sistema inteligente com detecção de conflitos e múltiplos modos de validação.
             </motion.p>
           </div>
         </div>

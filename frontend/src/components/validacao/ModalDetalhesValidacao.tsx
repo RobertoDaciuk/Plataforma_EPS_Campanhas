@@ -40,6 +40,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useState, useMemo } from "react";
+import { formatarDataBR } from "@/lib/timezone";
 
 /**
  * Interface para um envio processado
@@ -201,9 +202,9 @@ export default function ModalDetalhesValidacao({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", duration: 0.5 }}
-            className="fixed inset-4 md:inset-10 z-50 overflow-hidden"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           >
-            <div className="w-full h-full bg-gradient-to-br from-white via-white to-gray-50 rounded-2xl shadow-2xl flex flex-col">
+            <div className="w-full max-w-7xl max-h-[95vh] bg-gradient-to-br from-white via-white to-gray-50 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
               {/* Header */}
               <div className="relative p-6 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-blue-500/10 border-b border-gray-200/50">
                 <div className="flex items-center justify-between">
@@ -431,12 +432,12 @@ function EnvioCard({ envio, index }: { envio: EnvioDetalhe; index: number }) {
       <div className="flex items-center gap-4 text-xs text-gray-600 mb-3">
         <div className="flex items-center gap-1">
           <Calendar className="w-3 h-3" />
-          <span>Envio: {new Date(envio.dataEnvio).toLocaleDateString("pt-BR")}</span>
+          <span>Envio: {formatarDataBR(envio.dataEnvio)}</span>
         </div>
         {envio.dataValidacao && (
           <div className="flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            <span>Validação: {new Date(envio.dataValidacao).toLocaleDateString("pt-BR")}</span>
+            <span>Validação: {formatarDataBR(envio.dataValidacao)}</span>
           </div>
         )}
       </div>

@@ -281,12 +281,12 @@ export default function CriarEditarOticaModal({
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm" />
         </Transition.Child>
 
         {/* Container do Modal */}
-        <div className="fixed inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center p-4">
+        <div className="fixed inset-0 overflow-y-auto z-50">
+          <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
             <Transition.Child
               as={Fragment}
               enter="ease-out duration-300"
@@ -296,14 +296,14 @@ export default function CriarEditarOticaModal({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all">
+              <Dialog.Panel className="w-full max-w-2xl max-h-[90vh] transform overflow-hidden rounded-2xl bg-card border-2 border-border/50 shadow-2xl backdrop-blur-xl transition-all flex flex-col">
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-200 bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5">
+                <div className="flex items-center justify-between border-b border-border/50 bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5 px-6 py-5">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-full bg-white/20 p-2">
-                      <Building2 className="h-6 w-6 text-white" />
+                    <div className="rounded-xl bg-primary/20 p-2.5 backdrop-blur-sm">
+                      <Building2 className="h-6 w-6 text-primary" />
                     </div>
-                    <Dialog.Title className="text-xl font-bold text-white">
+                    <Dialog.Title className="text-xl font-bold text-foreground">
                       {isEditMode ? 'Editar Ótica' : 'Nova Ótica'}
                     </Dialog.Title>
                   </div>
@@ -311,25 +311,25 @@ export default function CriarEditarOticaModal({
                     type="button"
                     onClick={handleClose}
                     disabled={isLoading}
-                    className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white disabled:opacity-50"
+                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
                 {/* Body */}
-                <form onSubmit={handleSubmit} className="p-6">
+                <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1">
                   <div className="space-y-5">
                     {/* Erro Geral */}
                     {erro && (
-                      <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+                      <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
                         {erro}
                       </div>
                     )}
 
                     {/* Nome */}
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-foreground mb-2">
                         Nome da Ótica *
                       </label>
                       <input
@@ -338,13 +338,13 @@ export default function CriarEditarOticaModal({
                         onChange={(e) => setNome(e.target.value)}
                         placeholder="Ex: Ótica Central LTDA"
                         disabled={isLoading}
-                        className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                        className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                       />
                     </div>
 
                     {/* CNPJ */}
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-foreground mb-2">
                         CNPJ *
                       </label>
                       <input
@@ -354,13 +354,13 @@ export default function CriarEditarOticaModal({
                         placeholder="00.000.000/0000-00"
                         maxLength={18}
                         disabled={isLoading}
-                        className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                        className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                       />
                     </div>
 
                     {/* Código da Ótica */}
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-foreground mb-2">
                         Código da Ótica
                       </label>
                       <input
@@ -369,9 +369,9 @@ export default function CriarEditarOticaModal({
                         onChange={(e) => setCodigoOtica(e.target.value)}
                         placeholder="Ex: OPT-001, MATRIZ-SP"
                         disabled={isLoading}
-                        className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                        className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                       />
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         Código de identificação no sistema externo (opcional)
                       </p>
                     </div>
@@ -379,7 +379,7 @@ export default function CriarEditarOticaModal({
                     {/* Grid: Cidade e Estado */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        <label className="block text-sm font-semibold text-foreground mb-2">
                           Cidade
                         </label>
                         <input
@@ -388,11 +388,11 @@ export default function CriarEditarOticaModal({
                           onChange={(e) => setCidade(e.target.value)}
                           placeholder="Ex: São Paulo"
                           disabled={isLoading}
-                          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                          className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        <label className="block text-sm font-semibold text-foreground mb-2">
                           Estado (UF)
                         </label>
                         <input
@@ -402,14 +402,14 @@ export default function CriarEditarOticaModal({
                           placeholder="Ex: SP"
                           maxLength={2}
                           disabled={isLoading}
-                          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                          className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm uppercase text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                         />
                       </div>
                     </div>
 
                     {/* Endereço */}
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-foreground mb-2">
                         Endereço
                       </label>
                       <input
@@ -418,14 +418,14 @@ export default function CriarEditarOticaModal({
                         onChange={(e) => setEndereco(e.target.value)}
                         placeholder="Ex: Rua das Flores, 123"
                         disabled={isLoading}
-                        className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                        className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                       />
                     </div>
 
                     {/* Grid: Telefone e Email */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        <label className="block text-sm font-semibold text-foreground mb-2">
                           Telefone
                         </label>
                         <input
@@ -434,11 +434,11 @@ export default function CriarEditarOticaModal({
                           onChange={(e) => setTelefone(e.target.value)}
                           placeholder="(11) 98765-4321"
                           disabled={isLoading}
-                          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                          className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        <label className="block text-sm font-semibold text-foreground mb-2">
                           Email
                         </label>
                         <input
@@ -447,15 +447,15 @@ export default function CriarEditarOticaModal({
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="contato@otica.com"
                           disabled={isLoading}
-                          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                          className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                         />
                       </div>
                     </div>
 
                     {/* Divisor */}
-                    <div className="border-t border-gray-200 pt-5">
-                      <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                        <Network className="h-4 w-4 text-indigo-600" />
+                    <div className="border-t border-border/50 pt-5">
+                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                        <Network className="h-4 w-4 text-primary" />
                         Hierarquia Matriz/Filial
                       </h3>
 
@@ -472,9 +472,9 @@ export default function CriarEditarOticaModal({
                               }
                             }}
                             disabled={isLoading}
-                            className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                            className="w-5 h-5 text-primary border-border rounded focus:ring-2 focus:ring-primary disabled:opacity-50"
                           />
-                          <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900 transition-colors">
+                          <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
                             Esta ótica é uma Matriz (pode ter filiais)
                           </span>
                         </label>
@@ -483,11 +483,11 @@ export default function CriarEditarOticaModal({
                       {/* Dropdown: Selecionar Matriz (apenas se NÃO for matriz) */}
                       {!ehMatriz && (
                         <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          <label className="block text-sm font-semibold text-foreground mb-2">
                             Matriz Vinculada *
                           </label>
                           {isFetchingMatrizes ? (
-                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
                               <Loader2 className="h-4 w-4 animate-spin" />
                               Carregando matrizes...
                             </div>
@@ -496,7 +496,7 @@ export default function CriarEditarOticaModal({
                               value={matrizId}
                               onChange={(e) => setMatrizId(e.target.value)}
                               disabled={isLoading}
-                              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                              className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                             >
                               <option value="">Selecione uma matriz</option>
                               {listaMatrizes.map((matriz) => (
@@ -507,7 +507,7 @@ export default function CriarEditarOticaModal({
                             </select>
                           )}
                           {!ehMatriz && listaMatrizes.length === 0 && !isFetchingMatrizes && (
-                            <p className="mt-2 text-sm text-amber-600">
+                            <p className="mt-2 text-sm text-warning">
                               Nenhuma matriz cadastrada. Marque esta ótica como matriz ou cadastre uma matriz primeiro.
                             </p>
                           )}
@@ -522,14 +522,14 @@ export default function CriarEditarOticaModal({
                       type="button"
                       onClick={handleClose}
                       disabled={isLoading}
-                      className="px-5 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-5 py-2.5 rounded-lg border-2 border-border text-sm font-semibold text-foreground hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Cancelar
                     </button>
                     <button
                       type="submit"
                       disabled={isLoading}
-                      className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-primary to-primary-light text-primary-foreground text-sm font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
                       {isLoading ? 'Salvando...' : isEditMode ? 'Atualizar' : 'Criar'}

@@ -1,18 +1,48 @@
-﻿"use client";
+/**
+ * ============================================================================
+ * RANKING PAGE - VENDEDOR
+ * ============================================================================
+ *
+ * Página de ranking para perfil VENDEDOR com design magnífico.
+ * 
+ * Funcionalidades:
+ * - Pódio visual premium (Top 3)
+ * - Lista completa de ranking
+ * - Paginação otimizada
+ * - Mobile-first design
+ * - Skeleton loaders
+ * - Animações suaves
+ * - Confetes quando usuário está no top 3
+ *
+ * @module RankingVendedor
+ * ============================================================================
+ */
+"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import api from "@/lib/axios";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Trophy, Coins, ChevronLeft, ChevronRight, Award } from "lucide-react";
+import { Trophy, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
+import Podium from "@/components/ranking/Podium";
+import RankingList from "@/components/ranking/RankingList";
+import SkeletonPodium from "@/components/ranking/SkeletonPodium";
+import SkeletonRankingList from "@/components/ranking/SkeletonRankingList";
+import { useAuth } from "@/contexts/ContextoAutenticacao";
 
 interface Vendedor {
   id: string;
   nome: string;
+  avatarUrl?: string | null;
   valorTotal: number;
   nivel: string;
   posicao: number;
+  optica?: {
+    id?: string;
+    nome: string;
+    cnpj?: string;
+  } | null;
 }
 
 interface RankingResponse {
@@ -22,146 +52,215 @@ interface RankingResponse {
   totalRegistros: number;
 }
 
+/**
+ * Skeleton completo para estado de carregamento inicial
+ */
+const SkeletonRankingPage = () => (
+  <div className="flex-1 space-y-6 sm:space-y-8 pb-8">
+    {/* Skeleton Header */}
+    <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 md:p-10 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/20 backdrop-blur-sm animate-pulse">
+      <div className="flex items-start gap-4 sm:gap-6">
+        <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-muted/50" />
+        <div className="flex-1 space-y-3">
+          <div className="h-8 sm:h-10 w-3/4 bg-muted/50 rounded-xl" />
+          <div className="h-4 sm:h-5 w-1/2 bg-muted/50 rounded-lg" />
+        </div>
+      </div>
+    </div>
+
+    {/* Skeleton Pódio */}
+    <SkeletonPodium />
+
+    {/* Skeleton Lista */}
+    <div className="bg-card/70 backdrop-blur-lg border border-border/20 rounded-2xl p-4 sm:p-6">
+      <SkeletonRankingList count={10} />
+    </div>
+  </div>
+);
+
 export default function RankingVendedorPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { usuario } = useAuth();
   const [ranking, setRanking] = useState<RankingResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const paginaAtual = parseInt(searchParams.get("pagina") || "1");
+  const [erro, setErro] = useState<string | null>(null);
+  
+  const paginaAtual = useMemo(
+    () => parseInt(searchParams.get("pagina") || "1"),
+    [searchParams]
+  );
 
-  useEffect(() => {
-    const carregarRanking = async () => {
-      setCarregando(true);
-      try {
-        const params = { pagina: paginaAtual, limite: 50 };
-        const response = await api.get("/ranking/vendedor", { params });
-        setRanking(response.data);
-      } catch (error: any) {
-        toast.error(error.response?.data?.message || "Erro ao carregar ranking");
-      } finally {
-        setCarregando(false);
-      }
-    };
-    carregarRanking();
+  // Carregar ranking com useCallback para otimização
+  const carregarRanking = useCallback(async () => {
+    setCarregando(true);
+    setErro(null);
+    
+    try {
+      const params = { pagina: paginaAtual, limite: 50 };
+      const response = await api.get<RankingResponse>("/ranking/vendedor", { params });
+      setRanking(response.data);
+    } catch (error: any) {
+      console.error("Erro ao carregar ranking:", error);
+      const mensagemErro = error.response?.data?.message || "Erro ao carregar ranking";
+      setErro(mensagemErro);
+      toast.error(mensagemErro);
+    } finally {
+      setCarregando(false);
+    }
   }, [paginaAtual]);
 
-  const mudarPagina = (novaPagina: number) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("pagina", novaPagina.toString());
-    router.push(`/ranking?${params.toString()}`);
-  };
+  useEffect(() => {
+    carregarRanking();
+  }, [carregarRanking]);
 
-  const formatarNumero = (m: number) => new Intl.NumberFormat("pt-BR").format(m);
-  const getNivelColor = (n: string) => n === "DIAMANTE" ? "text-cyan-400" : n === "OURO" ? "text-yellow-400" : n === "PRATA" ? "text-gray-400" : "text-orange-400";
-  const getNivelBg = (n: string) => n === "DIAMANTE" ? "bg-cyan-400/20" : n === "OURO" ? "bg-yellow-400/20" : n === "PRATA" ? "bg-gray-400/20" : "bg-orange-400/20";
-  const getPosicaoMedal = (p: number) => p === 1 ? "" : p === 2 ? "" : p === 3 ? "" : null;
+  // Navegação de página otimizada
+  const mudarPagina = useCallback(
+    (novaPagina: number) => {
+      const params = new URLSearchParams(searchParams);
+      params.set("pagina", novaPagina.toString());
+      router.push(`/ranking?${params.toString()}`);
+    },
+    [searchParams, router]
+  );
 
-  const top3 = ranking?.dados.slice(0, 3) || [];
-  const demais = ranking?.dados.slice(3) || [];
+  // Separar top 3 e demais
+  const { top3, demais } = useMemo(() => {
+    if (!ranking?.dados) return { top3: [], demais: [] };
+    
+    const dados = ranking.dados;
+    const top3 = dados.slice(0, 3);
+    const demais = paginaAtual === 1 ? dados.slice(3) : dados;
+    
+    return { top3, demais };
+  }, [ranking?.dados, paginaAtual]);
 
+  // Estado de carregamento inicial
   if (carregando && !ranking) {
+    return <SkeletonRankingPage />;
+  }
+
+  // Estado de erro
+  if (erro && !ranking) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
+      <div className="flex-1 flex items-center justify-center min-h-[60vh]">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center space-y-4"
+        >
+          <div className="w-16 h-16 mx-auto rounded-full bg-destructive/10 flex items-center justify-center">
+            <Trophy className="w-8 h-8 text-destructive" />
+          </div>
+          <div>
+            <h3 className="text-xl font-bold text-foreground mb-2">Erro ao carregar ranking</h3>
+            <p className="text-muted-foreground">{erro}</p>
+          </div>
+          <button
+            onClick={carregarRanking}
+            className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors"
+          >
+            Tentar novamente
+          </button>
+        </motion.div>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 space-y-8 pb-8">
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-3xl p-8 md:p-10 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/20 backdrop-blur-sm">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -z-10" />
-            <div className="flex items-start gap-6">
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-primary to-primary/90 shadow-lg shadow-primary/30">
-            <Trophy className="w-10 h-10 text-primary-foreground" />
-          </div>
-          <div>
-            <h1 className="text-3xl md:text-4xl font-black">Ranking da Equipe</h1>
-            <p className="text-muted-foreground mt-2">Classificação por pontos</p>
+    <div className="flex-1 space-y-6 sm:space-y-8 pb-8">
+      {/* Cabeçalho Premium Melhorado */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="relative overflow-hidden rounded-3xl p-4 sm:p-6
+                   bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5
+                   border-2 border-primary/30 backdrop-blur-md
+                   shadow-xl shadow-primary/10"
+      >
+        {/* Decoração de fundo melhorada */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-primary/20 rounded-full blur-3xl -z-10 animate-pulse" />
+        <div className="absolute bottom-0 left-0 w-72 h-72 bg-primary-light/15 rounded-full blur-3xl -z-10" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-primary/10 rounded-full blur-2xl -z-10" />
+        
+        <div className="relative flex items-center gap-3 sm:gap-4">
+          <motion.div
+            initial={{ scale: 0, rotate: -180 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
+            className="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-primary to-primary/90 
+                       shadow-2xl shadow-primary/40 ring-2 ring-primary/20 flex-shrink-0"
+          >
+            <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+          </motion.div>
+          
+          <div className="flex-1 min-w-0">
+            <motion.h1
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.3, duration: 0.5 }}
+              className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight whitespace-nowrap
+                         bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent"
+            >
+              Ranking da Equipe
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.4, duration: 0.5 }}
+              className="text-xs sm:text-sm text-muted-foreground flex items-center gap-2 whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary animate-pulse flex-shrink-0" />
+              Classificação por pontos de vendas
+            </motion.p>
           </div>
         </div>
       </motion.div>
 
+      {/* Pódio - Apenas na primeira página */}
       {paginaAtual === 1 && top3.length > 0 && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="bg-card/70 border border-border/20 rounded-2xl p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <Award className="w-6 h-6 text-primary" />
-            <h3 className="text-xl font-bold">Top 3 Vendedores</h3>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {top3.map((v) => (
-              <div
-                key={v.id}
-                className={`rounded-2xl p-6 border-2 ${
-                  v.posicao === 1
-                    ? "border-yellow-400"
-                    : v.posicao === 2
-                    ? "border-gray-400"
-                    : "border-orange-400"
-                } ${getNivelBg(v.nivel)}`}
-              >
-                <div className="text-center">
-                  <div className="text-5xl mb-4">{getPosicaoMedal(v.posicao)}</div>
-                  <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
-                    <span className="text-2xl font-bold text-primary-foreground">{v.nome.charAt(0)}</span>
-                  </div>
-                  <h4 className="text-lg font-bold mb-2">{v.nome}</h4>
-                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold mb-3 ${getNivelColor(v.nivel)} ${getNivelBg(v.nivel)}`}>{v.nivel}</span>
-                  <div className="flex items-center justify-center gap-2 text-2xl font-black text-primary">
-                    <Coins className="w-6 h-6" />
-                    {formatarNumero((v as any).valorTotal ?? 0)}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2, duration: 0.6 }}
+          className="bg-card/70 backdrop-blur-lg border border-border/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8"
+        >
+          <Podium top3={top3} isLoading={false} currentUserId={usuario?.id} />
         </motion.div>
       )}
 
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="bg-card/70 border border-border/20 rounded-2xl overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-primary/10 border-b border-border/20">
-            <tr>
-              <th className="px-6 py-4 text-left text-xs font-bold uppercase">Posição</th>
-              <th className="px-6 py-4 text-left text-xs font-bold uppercase">Vendedor</th>
-                <th className="px-6 py-4 text-right text-xs font-bold uppercase">Pontos</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/20">
-            {(paginaAtual === 1 ? demais : ranking?.dados || []).map((v) => (
-              <tr key={v.id} className="hover:bg-primary/5">
-                <td className="px-6 py-4">
-                  {getPosicaoMedal(v.posicao) || `#${v.posicao}`}
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                      <span className="text-sm font-bold text-primary">{v.nome.charAt(0)}</span>
-                    </div>
-                    <span className="font-semibold">{v.nome}</span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-right">
-                    <span className="text-lg font-bold text-primary">{formatarNumero((v as any).valorTotal ?? 0)}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Lista de Ranking */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3, duration: 0.5 }}
+        className="bg-card/70 backdrop-blur-lg border border-border/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 overflow-hidden"
+      >
+        {/* Título da lista */}
+        <div className="mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-bold text-foreground">
+            {paginaAtual === 1 && top3.length > 0
+              ? "Demais Classificados"
+              : "Classificação Completa"}
+          </h2>
+          {ranking && (
+            <p className="text-sm text-muted-foreground mt-1">
+              {ranking.totalRegistros} vendedor{ranking.totalRegistros !== 1 ? "es" : ""} no ranking
+            </p>
+          )}
+        </div>
 
-        {ranking && ranking.totalPaginas > 1 && (
-          <div className="px-6 py-4 border-t border-border/20 flex justify-between">
-            <p className="text-sm text-muted-foreground">Página {ranking.paginaAtual} de {ranking.totalPaginas}</p>
-            <div className="flex gap-2">
-              <button onClick={() => mudarPagina(paginaAtual - 1)} disabled={paginaAtual === 1} className="px-4 py-2 rounded-lg border hover:bg-primary/10 disabled:opacity-50">
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button onClick={() => mudarPagina(paginaAtual + 1)} disabled={paginaAtual === ranking.totalPaginas} className="px-4 py-2 rounded-lg border hover:bg-primary/10 disabled:opacity-50">
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        )}
+        {/* Lista */}
+        <RankingList
+          users={demais}
+          currentUserId={usuario?.id}
+          isLoading={carregando}
+          paginaAtual={paginaAtual}
+          totalPaginas={ranking?.totalPaginas || 1}
+          onPageChange={mudarPagina}
+          showPagination={true}
+        />
       </motion.div>
     </div>
   );

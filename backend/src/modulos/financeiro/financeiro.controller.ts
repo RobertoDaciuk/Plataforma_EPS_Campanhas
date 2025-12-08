@@ -292,6 +292,7 @@ export class FinanceiroController {
       { header: 'Nome do Usuário', key: 'nome', width: 32 },
       { header: 'CPF', key: 'cpf', width: 16 },
       { header: 'Email', key: 'email', width: 36 },
+      { header: 'Data de Nascimento', key: 'dataNascimento', width: 20 },
       { header: 'Papel', key: 'papel', width: 14 },
       { header: 'Ótica - Nome', key: 'opticaNome', width: 32 },
       { header: 'Ótica - CNPJ', key: 'opticaCnpj', width: 20 },
@@ -327,10 +328,27 @@ export class FinanceiroController {
 
       totalEnviosResumo += qtdEnviosRelatorio;
 
+      // Formatar data de nascimento para DD/MM/YYYY
+      let dataNascimentoFormatada = '-';
+      if (usuario.dataNascimento) {
+        try {
+          const data = new Date(usuario.dataNascimento);
+          dataNascimentoFormatada = data.toLocaleDateString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            timeZone: 'America/Sao_Paulo',
+          });
+        } catch (error) {
+          dataNascimentoFormatada = '-';
+        }
+      }
+
       wsResumo.addRow({
         nome: usuario.nome || 'N/A',
         cpf: usuario.cpf || 'N/A',
         email: usuario.email || 'N/A',
+        dataNascimento: dataNascimentoFormatada,
         papel: usuario.papel || 'N/A',
         opticaNome: optica.nome || '-',
         opticaCnpj: optica.cnpj || '-',
@@ -401,9 +419,9 @@ export class FinanceiroController {
       const envios = (rel as any).enviosDetalhados || [];
 
       for (const envio of envios) {
-        const valorOriginal = this.toNumber(envio.valorPontosReaisRecebido || 0);
-        const valorFinal = this.toNumber(envio.valorFinalComEvento || valorOriginal);
-        const multiplicador = envio.multiplicadorNumerico || this.toNumber(envio.multiplicadorAplicado || 1);
+        const valorOriginal = toNumber(envio.valorPontosReaisRecebido || 0);
+        const valorFinal = toNumber(envio.valorFinalComEvento || valorOriginal);
+        const multiplicador = envio.multiplicadorNumerico || toNumber(envio.multiplicadorAplicado || 1);
         const teveEvento = multiplicador > 1;
         const vendedor = envio.vendedor || {};
         const vendedorOptica = vendedor.optica || optica;
@@ -541,5 +559,19 @@ export class FinanceiroController {
   @Get('relatorios/performance-vendedores')
   async obterPerformanceVendedores(@Query() dto: any) {
     return this.financeiroService.obterPerformanceVendedores(dto);
+  }
+
+  /**
+   * ========================================================================
+   * POST /api/financeiro/saldo-reservado-expirado/processar - PROCESSAR EXPIRADOS
+   * ========================================================================
+   * Processa campanhas encerradas e move saldo reservado pendente para histórico.
+   * Identifica campanhas encerradas e move valores de envios pendentes para
+   * saldoReservadoExpirado e historicoSaldoReservadoExpirado.
+   */
+  @Post('saldo-reservado-expirado/processar')
+  @Throttle({ default: { limit: 5, ttl: 60000 } }) // Limite estrito para processamento
+  async processarSaldoReservadoExpirado(@Req() req: any) {
+    return this.financeiroService.processarSaldoReservadoExpirado(req.user.userId);
   }
 }

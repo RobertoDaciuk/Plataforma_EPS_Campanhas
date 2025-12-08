@@ -83,7 +83,9 @@ import {
   ArrowDownRight,
   Wallet,
   Receipt,
-  Target
+  Target,
+  Archive,
+  X
 } from 'lucide-react';
 
 // ============================================================================
@@ -254,6 +256,9 @@ export default function FinanceiroPage() {
   const [loadingDashboard, setLoadingDashboard] = useState(false);
   const [loadingLotes, setLoadingLotes] = useState(false);
   const [loadingAction, setLoadingAction] = useState(false);
+  const [loadingSaldoExpirado, setLoadingSaldoExpirado] = useState(false);
+  const [resultadoSaldoExpirado, setResultadoSaldoExpirado] = useState<any>(null);
+  const [modalSaldoExpiradoOpen, setModalSaldoExpiradoOpen] = useState(false);
   const [dataFim, setDataFim] = useState(format(new Date(), 'yyyy-MM-dd'));
 
   // Dashboard State
@@ -550,6 +555,44 @@ export default function FinanceiroPage() {
     }
   };
 
+  // Processar Saldo Reservado Expirado
+  const handleProcessarSaldoExpirado = async () => {
+    const confirmacao = window.confirm(
+      `⚠️ Processar Saldo Reservado Expirado?\n\n` +
+      `Esta ação irá:\n` +
+      `• Identificar campanhas encerradas\n` +
+      `• Mover saldo reservado pendente para histórico\n` +
+      `• Preservar valores em saldoReservadoExpirado\n\n` +
+      `Processo idempotente: pode ser executado múltiplas vezes.`
+    );
+
+    if (!confirmacao) return;
+
+    try {
+      setLoadingSaldoExpirado(true);
+      const promise = axios.post('/financeiro/saldo-reservado-expirado/processar');
+
+      toast.promise(promise, {
+        loading: 'Processando saldo reservado expirado...',
+        success: (response) => {
+          setResultadoSaldoExpirado(response.data);
+          setModalSaldoExpiradoOpen(true);
+          carregarDashboardStats(); // Atualizar dashboard
+          return `Processamento concluído! ${response.data.campanhasProcessadas} campanhas processadas.`;
+        },
+        error: (err) => {
+          return err.response?.data?.message || 'Erro ao processar saldo reservado expirado.';
+        },
+      });
+
+      await promise;
+    } catch (error: any) {
+      console.error('Erro ao processar saldo expirado:', error);
+    } finally {
+      setLoadingSaldoExpirado(false);
+    }
+  };
+
   // ================================================================
   // API CALLS - AUDITORIA E RELATÓRIOS
   // ================================================================
@@ -706,62 +749,66 @@ export default function FinanceiroPage() {
   // ================================================================
   return (
     <div className="flex-1 space-y-8 pb-8">
-      {/* HEADER MAGISTRAL */}
+      {/* HEADER PREMIUM */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-3xl p-8 md:p-10
-                   bg-gradient-to-br from-emerald-500/10 via-green-500/5 to-transparent
-                   border border-emerald-500/20 backdrop-blur-sm"
+        className="relative overflow-hidden rounded-3xl p-4 sm:p-6
+                   bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5
+                   border-2 border-primary/30 backdrop-blur-md
+                   shadow-xl shadow-primary/10"
       >
-        {/* Background decorations */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl -z-10" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-green-500/10 rounded-full blur-3xl -z-10" />
-
-        <div className="relative flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <motion.div
-              initial={{ scale: 0, rotate: -180 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-              className="hidden sm:flex items-center justify-center w-20 h-20 rounded-2xl
-                         bg-gradient-to-br from-emerald-500 to-green-600
-                         shadow-lg shadow-emerald-500/30"
-            >
-              <Wallet className="w-10 h-10 text-white" />
-            </motion.div>
-
-            <div className="space-y-3">
+        {/* Background decorations animadas */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl -z-10 animate-pulse" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-primary-light/10 rounded-full blur-3xl -z-10" />
+        
+        <div className="relative flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
               <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3, duration: 0.5 }}
-                className="flex items-center gap-3"
+                initial={{ scale: 0, rotate: -180 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+                className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-xl
+                           bg-gradient-to-br from-primary to-primary-light
+                           shadow-lg shadow-primary/30 flex-shrink-0"
               >
-                <h1 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
-                  Central <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-green-600">Financeira</span>
-                </h1>
-                <Sparkles className="w-6 h-6 text-emerald-500 animate-pulse" />
+                <Wallet className="w-6 h-6 sm:w-7 sm:h-7 text-primary-foreground" />
               </motion.div>
 
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.4, duration: 0.5 }}
-                className="text-base md:text-lg text-muted-foreground leading-relaxed max-w-2xl"
-              >
-                Gestão inteligente de pagamentos em lote para vendedores e gerentes
-              </motion.p>
+              <div className="flex-1 min-w-0">
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3, duration: 0.5 }}
+                  className="flex items-center gap-2 sm:gap-3"
+                >
+                  <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight whitespace-nowrap
+                                 bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">
+                    Central Financeira
+                  </h1>
+                  <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-pulse flex-shrink-0" />
+                </motion.div>
+
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.4, duration: 0.5 }}
+                  className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap mt-1"
+                >
+                  Gestão inteligente de pagamentos em lote para vendedores e gerentes
+                </motion.p>
+              </div>
             </div>
           </div>
 
-          {/* Navigation Pills */}
+          {/* Navigation Pills Premium */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.5, duration: 0.4 }}
-            className="hidden lg:flex gap-2"
+            className="flex flex-wrap gap-2"
           >
             <NavPill
               active={activeView === 'dashboard'}
@@ -801,6 +848,11 @@ export default function FinanceiroPage() {
             loading={loadingDashboard}
             percentualMesAnterior={percentualMesAnterior}
             lotes={lotes}
+            onProcessarSaldoExpirado={handleProcessarSaldoExpirado}
+            loadingSaldoExpirado={loadingSaldoExpirado}
+            resultadoSaldoExpirado={resultadoSaldoExpirado}
+            modalSaldoExpiradoOpen={modalSaldoExpiradoOpen}
+            setModalSaldoExpiradoOpen={setModalSaldoExpiradoOpen}
           />
         )}
 
@@ -883,13 +935,14 @@ interface NavPillProps {
 
 const NavPill: React.FC<NavPillProps> = ({ active, onClick, icon, label }) => (
   <motion.button
-    whileHover={{ scale: 1.05 }}
+    whileHover={{ scale: 1.05, y: -2 }}
     whileTap={{ scale: 0.95 }}
     onClick={onClick}
-    className={`px-4 py-2 rounded-xl font-semibold transition-all duration-300 flex items-center gap-2 ${active
-      ? 'bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-lg shadow-emerald-500/30'
-      : 'bg-white/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
-      }`}
+    className={`px-4 py-2 rounded-xl font-semibold transition-all duration-300 flex items-center gap-2 ${
+      active
+        ? 'bg-gradient-to-r from-primary to-primary-light text-primary-foreground shadow-lg shadow-primary/30'
+        : 'glass border-2 border-border/50 text-foreground hover:bg-accent/50 hover:border-primary/30'
+    }`}
   >
     {icon}
     <span className="hidden xl:inline">{label}</span>
@@ -897,7 +950,29 @@ const NavPill: React.FC<NavPillProps> = ({ active, onClick, icon, label }) => (
 );
 
 // --- DASHBOARD VIEW ---
-const DashboardView: React.FC<any> = ({ stats, loading, percentualMesAnterior, lotes }) => {
+interface DashboardViewProps {
+  stats: DashboardStats;
+  loading: boolean;
+  percentualMesAnterior: number;
+  lotes: Lote[];
+  onProcessarSaldoExpirado: () => void;
+  loadingSaldoExpirado: boolean;
+  resultadoSaldoExpirado: any;
+  modalSaldoExpiradoOpen: boolean;
+  setModalSaldoExpiradoOpen: (open: boolean) => void;
+}
+
+const DashboardView: React.FC<DashboardViewProps> = ({
+  stats,
+  loading,
+  percentualMesAnterior,
+  lotes,
+  onProcessarSaldoExpirado,
+  loadingSaldoExpirado,
+  resultadoSaldoExpirado,
+  modalSaldoExpiradoOpen,
+  setModalSaldoExpiradoOpen,
+}) => {
   // Prepare data for charts
   const chartData = useMemo(() => {
     if (!lotes || lotes.length === 0) return [];
@@ -980,10 +1055,10 @@ const DashboardView: React.FC<any> = ({ stats, loading, percentualMesAnterior, l
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Chart */}
-        <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
-          <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-emerald-500" />
+        {/* Main Chart Premium */}
+        <div className="lg:col-span-2 glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
+          <h3 className="text-lg font-bold mb-6 flex items-center gap-2 text-foreground">
+            <Activity className="w-5 h-5 text-primary" />
             Volume de Pagamentos (Últimos 6 meses)
           </h3>
           <div className="h-80">
@@ -991,27 +1066,50 @@ const DashboardView: React.FC<any> = ({ stats, loading, percentualMesAnterior, l
               <AreaChart data={chartData}>
                 <defs>
                   <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6B7280' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6B7280' }} tickFormatter={(value) => `R$${value / 1000}k`} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                <XAxis 
+                  dataKey="name" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: 'hsl(var(--muted-foreground))' }} 
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: 'hsl(var(--muted-foreground))' }} 
+                  tickFormatter={(value) => `R$${value / 1000}k`} 
+                />
                 <Tooltip
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  contentStyle={{ 
+                    borderRadius: '12px', 
+                    border: '1px solid hsl(var(--border))', 
+                    backgroundColor: 'hsl(var(--card))',
+                    color: 'hsl(var(--foreground))',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' 
+                  }}
                   formatter={(value: number) => [`R$ ${value.toFixed(2)}`, 'Total Pago']}
                 />
-                <Area type="monotone" dataKey="total" stroke="#10B981" strokeWidth={3} fillOpacity={1} fill="url(#colorTotal)" />
+                <Area 
+                  type="monotone" 
+                  dataKey="total" 
+                  stroke="hsl(var(--primary))" 
+                  strokeWidth={3} 
+                  fillOpacity={1} 
+                  fill="url(#colorTotal)" 
+                />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Distribution Chart */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
-          <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
-            <Users className="w-5 h-5 text-blue-500" />
+        {/* Distribution Chart Premium */}
+        <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
+          <h3 className="text-lg font-bold mb-6 flex items-center gap-2 text-foreground">
+            <Users className="w-5 h-5 text-primary" />
             Distribuição
           </h3>
           <div className="h-64">
@@ -1030,25 +1128,37 @@ const DashboardView: React.FC<any> = ({ stats, loading, percentualMesAnterior, l
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value: number) => `R$ ${value.toFixed(2)}`} />
-                <Legend verticalAlign="bottom" height={36} />
+                <Tooltip 
+                  contentStyle={{ 
+                    borderRadius: '12px', 
+                    border: '1px solid hsl(var(--border))', 
+                    backgroundColor: 'hsl(var(--card))',
+                    color: 'hsl(var(--foreground))',
+                  }}
+                  formatter={(value: number) => `R$ ${value.toFixed(2)}`} 
+                />
+                <Legend 
+                  verticalAlign="bottom" 
+                  height={36}
+                  wrapperStyle={{ color: 'hsl(var(--foreground))' }}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
           <div className="mt-4 space-y-3">
-            <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
+            <div className="flex justify-between items-center p-3 glass rounded-xl border border-border/50">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-emerald-500" />
-                <span className="text-sm font-medium">Vendedores</span>
+                <div className="w-3 h-3 rounded-full bg-success" />
+                <span className="text-sm font-medium text-foreground">Vendedores</span>
               </div>
-              <span className="font-bold">R$ {pieData[0]?.value.toFixed(2)}</span>
+              <span className="font-bold text-foreground">R$ {pieData[0]?.value.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
+            <div className="flex justify-between items-center p-3 glass rounded-xl border border-border/50">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-blue-500" />
-                <span className="text-sm font-medium">Gerentes</span>
+                <div className="w-3 h-3 rounded-full bg-primary" />
+                <span className="text-sm font-medium text-foreground">Gerentes</span>
               </div>
-              <span className="font-bold">R$ {pieData[1]?.value.toFixed(2)}</span>
+              <span className="font-bold text-foreground">R$ {pieData[1]?.value.toFixed(2)}</span>
             </div>
           </div>
         </div>
@@ -1077,6 +1187,136 @@ const DashboardView: React.FC<any> = ({ stats, loading, percentualMesAnterior, l
           color="blue"
         />
       </div>
+
+      {/* Card de Processamento de Saldo Expirado */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.7, duration: 0.4 }}
+        className="glass rounded-2xl p-6 border-2 border-border/50 shadow-lg"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex-1">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="p-2 rounded-xl bg-orange-500/10">
+                <Archive className="w-5 h-5 text-orange-500" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-foreground">Saldo Reservado Expirado</h3>
+                <p className="text-sm text-muted-foreground">
+                  Processa campanhas encerradas e move saldo reservado pendente para histórico
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span className="px-2 py-1 bg-primary/10 rounded-md">Idempotente</span>
+              <span className="px-2 py-1 bg-primary/10 rounded-md">Automático diário às 02:00</span>
+            </div>
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={onProcessarSaldoExpirado}
+            disabled={loadingSaldoExpirado}
+            className="px-6 py-3 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-xl font-semibold shadow-lg shadow-orange-500/30 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
+          >
+            {loadingSaldoExpirado ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Processando...
+              </>
+            ) : (
+              <>
+                <Archive className="w-4 h-4" />
+                Processar Agora
+              </>
+            )}
+          </motion.button>
+        </div>
+      </motion.div>
+
+      {/* Modal de Resultado */}
+      <AnimatePresence>
+        {modalSaldoExpiradoOpen && resultadoSaldoExpirado && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={() => setModalSaldoExpiradoOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass rounded-2xl p-6 border-2 border-border/50 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-success/10">
+                    <CheckCircle className="w-6 h-6 text-success" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-foreground">Processamento Concluído</h2>
+                </div>
+                <button
+                  onClick={() => setModalSaldoExpiradoOpen(false)}
+                  className="p-2 rounded-xl hover:bg-accent/50 transition-colors"
+                >
+                  <X className="w-5 h-5 text-muted-foreground" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="glass rounded-xl p-4 border border-border/50">
+                    <p className="text-xs text-muted-foreground mb-1">Campanhas</p>
+                    <p className="text-2xl font-bold text-foreground">
+                      {resultadoSaldoExpirado.campanhasProcessadas || 0}
+                    </p>
+                  </div>
+                  <div className="glass rounded-xl p-4 border border-border/50">
+                    <p className="text-xs text-muted-foreground mb-1">Usuários Afetados</p>
+                    <p className="text-2xl font-bold text-foreground">
+                      {resultadoSaldoExpirado.usuariosAfetados || 0}
+                    </p>
+                  </div>
+                  <div className="glass rounded-xl p-4 border border-border/50">
+                    <p className="text-xs text-muted-foreground mb-1">Valor Total</p>
+                    <p className="text-2xl font-bold text-foreground">
+                      R$ {(resultadoSaldoExpirado.valorTotalExpirado || 0).toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {resultadoSaldoExpirado.detalhes && resultadoSaldoExpirado.detalhes.length > 0 && (
+                  <div className="glass rounded-xl p-4 border border-border/50">
+                    <h3 className="font-semibold text-foreground mb-3">Detalhes por Campanha</h3>
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {resultadoSaldoExpirado.detalhes.map((detalhe: any, index: number) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between p-3 bg-background/50 rounded-lg"
+                        >
+                          <div className="flex-1">
+                            <p className="font-medium text-foreground">{detalhe.campanhaTitulo}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {detalhe.usuariosAfetados} usuário(s) afetado(s)
+                            </p>
+                          </div>
+                          <p className="font-bold text-foreground">
+                            R$ {detalhe.valorExpirado.toFixed(2)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };
@@ -1115,25 +1355,25 @@ const LotesView: React.FC<LotesViewProps> = (props) => (
     transition={{ duration: 0.4 }}
     className="space-y-6"
   >
-    {/* CONTROLS CARD (Only in list mode or header of preview) */}
-    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700 p-6">
+    {/* CONTROLS CARD PREMIUM */}
+    <div className="glass rounded-2xl border-2 border-border/50 shadow-lg p-5 sm:p-6">
       <div className="space-y-4">
         {props.viewMode === 'list' && (
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Buscar por número de lote ou nome..."
                 value={props.searchTerm}
                 onChange={(e) => props.setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                className="w-full pl-10 pr-4 py-2.5 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-xl text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
               />
             </div>
             <select
               value={props.statusFilter}
               onChange={(e) => props.setStatusFilter(e.target.value as 'ALL' | 'PENDENTE' | 'PAGO')}
-              className="px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-emerald-500"
+              className="px-4 py-2.5 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-xl text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             >
               <option value="ALL">Todos os status</option>
               <option value="PENDENTE">Pendentes</option>
@@ -1151,25 +1391,26 @@ const LotesView: React.FC<LotesViewProps> = (props) => (
                   type="date"
                   value={props.dataFim}
                   onChange={(e) => props.setDataFim(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-4 py-2.5 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-xl text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
                 />
               </div>
               <div className="flex gap-2 w-full sm:w-auto">
                 <motion.button
-                  whileHover={{ scale: 1.02 }}
+                  whileHover={{ scale: 1.02, y: -2 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={props.handleVisualizarSaldos}
                   disabled={props.loadingAction}
-                  className="flex-1 sm:flex-none px-4 py-2.5 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl hover:from-blue-600 hover:to-blue-700 disabled:opacity-50 flex items-center justify-center gap-2 font-semibold shadow-lg"
+                  className="flex-1 sm:flex-none px-4 py-2.5 bg-gradient-to-r from-primary to-primary-light text-primary-foreground rounded-xl hover:shadow-lg shadow-primary/30 disabled:opacity-50 flex items-center justify-center gap-2 font-semibold transition-all"
                 >
                   {props.loadingAction ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                   Visualizar
                 </motion.button>
                 <motion.button
-                  whileHover={{ scale: 1.02 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={props.carregarLotes}
                   disabled={props.loadingLotes}
-                  className="px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 disabled:opacity-60"
+                  className="px-4 py-2.5 glass border border-border/50 text-foreground rounded-xl hover:bg-accent/50 disabled:opacity-60 transition-all"
                 >
                   <RefreshCw className={`w-4 h-4 ${props.loadingLotes ? 'animate-spin' : ''}`} />
                 </motion.button>
@@ -1177,23 +1418,25 @@ const LotesView: React.FC<LotesViewProps> = (props) => (
             </>
           ) : (
             <div className="flex justify-between items-center w-full">
-              <h3 className="text-lg font-bold flex items-center gap-2">
-                <Eye className="w-5 h-5 text-emerald-500" />
+              <h3 className="text-lg font-bold flex items-center gap-2 text-foreground">
+                <Eye className="w-5 h-5 text-primary" />
                 Preview de Lote
               </h3>
               <div className="flex gap-2">
                 <motion.button
                   whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                   onClick={props.handleVoltarParaLista}
-                  className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl font-medium"
+                  className="px-4 py-2 glass border border-border/50 text-foreground rounded-xl font-medium hover:bg-accent/50 transition-all"
                 >
                   Cancelar
                 </motion.button>
                 <motion.button
                   whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                   onClick={props.handleGerarLote}
                   disabled={props.loadingAction}
-                  className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-xl shadow-lg flex items-center gap-2 font-bold"
+                  className="px-4 py-2 bg-gradient-to-r from-primary to-primary-light text-primary-foreground rounded-xl shadow-lg shadow-primary/30 flex items-center gap-2 font-bold hover:shadow-primary/50 transition-all disabled:opacity-50"
                 >
                   {props.loadingAction ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
                   Confirmar e Gerar
@@ -1228,7 +1471,7 @@ const LotesView: React.FC<LotesViewProps> = (props) => (
   </motion.div>
 );
 
-// --- PREVIEW CONTENT (FROM V1) ---
+// --- PREVIEW CONTENT PREMIUM ---
 const PreviewContent: React.FC<any> = ({ usuarios, valorTotalDisponivel, valorTotalReservado }) => (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
@@ -1236,13 +1479,17 @@ const PreviewContent: React.FC<any> = ({ usuarios, valorTotalDisponivel, valorTo
     exit={{ opacity: 0, y: -20 }}
     className="space-y-6"
   >
-    {/* Resumo Financeiro do Preview */}
-    <motion.div className="bg-gradient-to-br from-emerald-500 to-green-600 rounded-2xl p-6 text-white shadow-xl">
+    {/* Resumo Financeiro do Preview Premium */}
+    <motion.div 
+      initial={{ scale: 0.95 }}
+      animate={{ scale: 1 }}
+      className="bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5 rounded-2xl p-6 border-2 border-primary/30 shadow-xl backdrop-blur-md"
+    >
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="space-y-4">
           <div>
-            <p className="text-emerald-100 text-sm font-medium mb-1">Valor Total</p>
-            <p className="text-4xl font-black">
+            <p className="text-muted-foreground text-sm font-medium mb-1">Valor Total</p>
+            <p className="text-4xl font-black text-foreground">
               R$ {(valorTotalDisponivel + valorTotalReservado).toFixed(2)}
             </p>
           </div>
@@ -1250,7 +1497,7 @@ const PreviewContent: React.FC<any> = ({ usuarios, valorTotalDisponivel, valorTo
       </div>
     </motion.div>
 
-    {/* Lista de Usuários do Preview */}
+    {/* Lista de Usuários do Preview Premium */}
     <div className="space-y-4">
       {usuarios.map((usuario: Usuario, index: number) => (
         <motion.div
@@ -1258,32 +1505,36 @@ const PreviewContent: React.FC<any> = ({ usuarios, valorTotalDisponivel, valorTo
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.05 * index }}
-          className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 hover:shadow-md transition-all"
+          className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 hover:shadow-lg hover:border-primary/30 transition-all group"
         >
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 flex items-center justify-center font-bold text-lg">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary-light text-primary-foreground flex items-center justify-center font-bold text-lg shadow-md">
                 {usuario.nome.charAt(0)}
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="font-bold text-lg">{usuario.nome}</h4>
-                  <Badge variant="secondary" className="text-xs">{usuario.papel}</Badge>
+                  <h4 className="font-bold text-lg text-foreground">{usuario.nome}</h4>
+                  <Badge variant="secondary" className="text-xs bg-primary/10 text-primary border-primary/20">{usuario.papel}</Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">{usuario.email}</p>
-                {usuario.optica && <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1"><Building2 className="w-3 h-3" /> {usuario.optica.nome}</p>}
+                {usuario.optica && (
+                  <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                    <Building2 className="w-3 h-3" /> {usuario.optica.nome}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="text-right space-y-2">
               <div>
                 <p className="text-xs text-muted-foreground">Disponível</p>
-                <p className="text-2xl font-black text-emerald-600">R$ {Number(usuario.saldoPontos).toFixed(2)}</p>
+                <p className="text-2xl font-black text-success">R$ {Number(usuario.saldoPontos).toFixed(2)}</p>
               </div>
               {usuario.saldoReservado > 0 && (
-                <div className="bg-yellow-50 dark:bg-yellow-900/20 px-2 py-1 rounded border border-yellow-200 dark:border-yellow-800 flex items-center gap-2 justify-end">
-                  <Lock className="w-3 h-3 text-yellow-600" />
-                  <span className="text-sm font-bold text-yellow-700 dark:text-yellow-400">R$ {Number(usuario.saldoReservado).toFixed(2)}</span>
+                <div className="glass rounded-lg px-3 py-1.5 border border-warning/20 bg-warning/5 flex items-center gap-2 justify-end">
+                  <Lock className="w-3 h-3 text-warning" />
+                  <span className="text-sm font-bold text-warning">R$ {Number(usuario.saldoReservado).toFixed(2)}</span>
                 </div>
               )}
             </div>
@@ -1291,10 +1542,14 @@ const PreviewContent: React.FC<any> = ({ usuarios, valorTotalDisponivel, valorTo
         </motion.div>
       ))}
       {usuarios.length === 0 && (
-        <div className="text-center py-12">
-          <AlertCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center py-12 glass rounded-2xl border-2 border-border/50"
+        >
+          <AlertCircle className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground">Nenhum usuário com saldo para a data selecionada.</p>
-        </div>
+        </motion.div>
       )}
     </div>
   </motion.div>
@@ -1346,9 +1601,9 @@ const LoadingState = () => (
     initial={{ opacity: 0.4 }}
     animate={{ opacity: 1 }}
     transition={{ repeat: Infinity, repeatType: 'reverse', duration: 1.2 }}
-    className="bg-white dark:bg-gray-800 rounded-2xl p-12 text-center border border-gray-200 dark:border-gray-700"
+    className="glass rounded-2xl p-12 text-center border-2 border-border/50"
   >
-    <Loader2 className="w-10 h-10 mx-auto mb-4 text-emerald-500 animate-spin" />
+    <Loader2 className="w-10 h-10 mx-auto mb-4 text-primary animate-spin" />
     <p className="text-muted-foreground">Carregando lotes financeiros...</p>
   </motion.div>
 );
@@ -1357,9 +1612,9 @@ const EmptyState = () => (
   <motion.div
     initial={{ opacity: 0, scale: 0.95 }}
     animate={{ opacity: 1, scale: 1 }}
-    className="bg-white dark:bg-gray-800 rounded-2xl p-12 text-center border-2 border-dashed border-gray-300 dark:border-gray-700"
+    className="glass rounded-2xl p-12 text-center border-2 border-dashed border-border/50"
   >
-    <FileText className="w-20 h-20 text-gray-400 mx-auto mb-4" />
+    <FileText className="w-20 h-20 text-muted-foreground mx-auto mb-4" />
     <h3 className="text-xl font-bold text-foreground mb-2">Nenhum lote encontrado</h3>
     <p className="text-muted-foreground max-w-md mx-auto">
       Use os filtros acima ou gere um novo lote de pagamento após visualizar saldos.
@@ -1382,18 +1637,32 @@ const LoteCard: React.FC<LoteCardProps> = ({ lote, index, onProcessar, onCancela
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ delay: 0.1 * index, duration: 0.4 }}
-    className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-2xl hover:border-emerald-500/50 transition-all duration-300"
+    className="glass rounded-2xl border-2 border-border/50 overflow-hidden hover:shadow-2xl hover:border-primary/50 transition-all duration-300 group"
   >
-    <div className="p-6">
+    <div className="p-5 sm:p-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
         <div className="flex items-center gap-4">
-          <div className={`p-3 rounded-xl ${lote.status === 'PENDENTE' ? 'bg-yellow-500' : 'bg-emerald-500'}`}>
-            {lote.status === 'PENDENTE' ? <Clock className="w-6 h-6 text-white" /> : <CheckCircle className="w-6 h-6 text-white" />}
+          <div className={`p-3 rounded-xl bg-gradient-to-br ${
+            lote.status === 'PENDENTE' 
+              ? 'from-warning to-warning/80' 
+              : 'from-success to-success/80'
+          } shadow-lg`}>
+            {lote.status === 'PENDENTE' ? (
+              <Clock className="w-6 h-6 text-primary-foreground" />
+            ) : (
+              <CheckCircle className="w-6 h-6 text-primary-foreground" />
+            )}
           </div>
           <div>
-            <h3 className="text-xl font-bold">{lote.numeroLote}</h3>
+            <h3 className="text-xl font-bold text-foreground">{lote.numeroLote}</h3>
             <div className="flex items-center gap-2 mt-1">
-              <Badge variant={lote.status === 'PENDENTE' ? 'outline' : 'default'} className={lote.status === 'PENDENTE' ? 'text-yellow-600 border-yellow-600' : ''}>
+              <Badge 
+                variant={lote.status === 'PENDENTE' ? 'outline' : 'default'} 
+                className={lote.status === 'PENDENTE' 
+                  ? 'bg-warning/10 text-warning border-warning/20' 
+                  : 'bg-success/10 text-success border-success/20'
+                }
+              >
                 {lote.status}
               </Badge>
               <span className="text-xs text-muted-foreground">
@@ -1406,67 +1675,97 @@ const LoteCard: React.FC<LoteCardProps> = ({ lote, index, onProcessar, onCancela
         <div className="flex flex-wrap gap-2">
           {lote.status === 'PENDENTE' && (
             <>
-              <motion.button whileHover={{ scale: 1.05 }} onClick={() => onProcessar(lote.numeroLote)} disabled={isActionLoading} className="px-3 py-2 bg-emerald-500 text-white rounded-lg flex items-center gap-1 text-sm font-medium disabled:opacity-60">
+              <motion.button 
+                whileHover={{ scale: 1.05 }} 
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onProcessar(lote.numeroLote)} 
+                disabled={isActionLoading} 
+                className="px-3 py-2 bg-gradient-to-r from-success to-success/80 text-primary-foreground rounded-lg flex items-center gap-1 text-sm font-medium shadow-lg shadow-success/30 disabled:opacity-60"
+              >
                 <CheckCircle className="w-4 h-4" /> Processar
               </motion.button>
-              <motion.button whileHover={{ scale: 1.05 }} onClick={() => onCancelar(lote.numeroLote)} disabled={isActionLoading} className="px-3 py-2 bg-red-500 text-white rounded-lg flex items-center gap-1 text-sm font-medium disabled:opacity-60">
+              <motion.button 
+                whileHover={{ scale: 1.05 }} 
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onCancelar(lote.numeroLote)} 
+                disabled={isActionLoading} 
+                className="px-3 py-2 bg-gradient-to-r from-destructive to-destructive/80 text-primary-foreground rounded-lg flex items-center gap-1 text-sm font-medium shadow-lg shadow-destructive/30 disabled:opacity-60"
+              >
                 <Trash2 className="w-4 h-4" /> Cancelar
               </motion.button>
             </>
           )}
-          <motion.button whileHover={{ scale: 1.05 }} onClick={() => onExportar(lote.numeroLote)} className="px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center gap-1 text-sm">
+          <motion.button 
+            whileHover={{ scale: 1.05 }} 
+            whileTap={{ scale: 0.95 }}
+            onClick={() => onExportar(lote.numeroLote)} 
+            className="px-3 py-2 glass border border-border/50 text-foreground rounded-lg flex items-center gap-1 text-sm hover:bg-accent/50"
+          >
             <Download className="w-4 h-4" /> Resumo
           </motion.button>
-          <motion.button whileHover={{ scale: 1.05 }} onClick={() => onExportarDetalhado(lote.numeroLote)} className="px-3 py-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 rounded-lg flex items-center gap-1 text-sm">
+          <motion.button 
+            whileHover={{ scale: 1.05 }} 
+            whileTap={{ scale: 0.95 }}
+            onClick={() => onExportarDetalhado(lote.numeroLote)} 
+            className="px-3 py-2 bg-primary/10 text-primary border border-primary/20 rounded-lg flex items-center gap-1 text-sm hover:bg-primary/20"
+          >
             <FileDown className="w-4 h-4" /> Detalhado
           </motion.button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl">
-          <Users className="w-5 h-5 text-blue-600 mb-2" />
+        <div className="glass rounded-xl p-4 border border-primary/20 bg-primary/5">
+          <Users className="w-5 h-5 text-primary mb-2" />
           <p className="text-sm text-muted-foreground">Usuários</p>
-          <p className="text-xl font-bold">{lote.totalRelatorios}</p>
+          <p className="text-xl font-bold text-foreground">{lote.totalRelatorios}</p>
         </div>
-        <div className="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl">
-          <DollarSign className="w-5 h-5 text-emerald-600 mb-2" />
+        <div className="glass rounded-xl p-4 border border-success/20 bg-success/5">
+          <DollarSign className="w-5 h-5 text-success mb-2" />
           <p className="text-sm text-muted-foreground">Valor Total</p>
-          <p className="text-xl font-bold">R$ {lote.valorTotal.toFixed(2)}</p>
+          <p className="text-xl font-bold text-success">R$ {lote.valorTotal.toFixed(2)}</p>
         </div>
-        <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-xl">
-          <Calendar className="w-5 h-5 text-purple-600 mb-2" />
+        <div className="glass rounded-xl p-4 border border-purple-500/20 bg-purple-500/5">
+          <Calendar className="w-5 h-5 text-purple-500 mb-2" />
           <p className="text-sm text-muted-foreground">Data de Corte</p>
-          <p className="text-xl font-bold">{format(new Date(lote.dataCorte), 'dd/MM/yy')}</p>
+          <p className="text-xl font-bold text-foreground">{format(new Date(lote.dataCorte), 'dd/MM/yy')}</p>
         </div>
       </div>
     </div>
   </motion.div>
 );
 
-// --- UI COMPONENTS ---
+// --- UI COMPONENTS PREMIUM ---
 const KPICard: React.FC<any> = ({ title, value, trend, icon, color, alert }) => {
   const colorClasses: any = {
-    emerald: 'from-emerald-500 to-green-600 border-emerald-200',
-    blue: 'from-blue-500 to-blue-600 border-blue-200',
-    purple: 'from-purple-500 to-purple-600 border-purple-200',
-    orange: 'from-orange-500 to-orange-600 border-orange-200',
+    emerald: { gradient: 'from-success/80 to-success/60', bg: 'bg-success/5', border: 'border-success/20', text: 'text-success' },
+    blue: { gradient: 'from-blue-500/80 to-blue-600/80', bg: 'bg-blue-500/5', border: 'border-blue-500/20', text: 'text-blue-500' },
+    purple: { gradient: 'from-purple-500/80 to-purple-600/80', bg: 'bg-purple-500/5', border: 'border-purple-500/20', text: 'text-purple-500' },
+    orange: { gradient: 'from-warning/80 to-warning/60', bg: 'bg-warning/5', border: 'border-warning/20', text: 'text-warning' },
   };
+
+  const colors = colorClasses[color] || colorClasses.emerald;
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      whileHover={{ scale: 1.02, y: -5 }}
-      className={`bg-white dark:bg-gray-800 rounded-2xl p-6 border ${alert ? 'border-orange-500' : 'border-gray-200 dark:border-gray-700'} shadow-lg hover:shadow-xl transition-all duration-300`}
+      initial={{ opacity: 0, scale: 0.95, y: 20 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      whileHover={{ scale: 1.02, y: -2 }}
+      className={`glass rounded-2xl p-5 sm:p-6 border-2 ${alert ? 'border-warning/50' : colors.border} ${colors.bg}
+                 hover:shadow-xl transition-all duration-300 relative overflow-hidden group`}
     >
-      <div className="flex items-center justify-between mb-4">
+      {/* Efeito de brilho no hover */}
+      <div className={`absolute inset-0 bg-gradient-to-br ${colors.gradient} opacity-0 group-hover:opacity-5 transition-opacity duration-300`} />
+      
+      <div className="relative flex items-center justify-between mb-4">
         <p className="text-sm font-medium text-muted-foreground">{title}</p>
-        <div className={`p-2 rounded-lg bg-gradient-to-br ${colorClasses[color]} text-white`}>{icon}</div>
+        <div className={`p-2.5 rounded-xl bg-gradient-to-br ${colors.gradient} shadow-lg shadow-${colors.text.split('-')[1]}/20`}>
+          {icon}
+        </div>
       </div>
-      <p className="text-3xl font-black text-foreground mb-2">{value}</p>
+      <p className={`text-3xl sm:text-4xl font-black ${colors.text} mb-2`}>{value}</p>
       {trend !== undefined && trend !== 0 && (
-        <div className={`flex items-center gap-1 text-sm font-medium ${trend > 0 ? 'text-green-600' : 'text-red-600'}`}>
+        <div className={`flex items-center gap-1 text-sm font-medium ${trend > 0 ? 'text-success' : 'text-destructive'}`}>
           {trend > 0 ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
           {Math.abs(trend).toFixed(1)}% vs mês anterior
         </div>
@@ -1477,19 +1776,29 @@ const KPICard: React.FC<any> = ({ title, value, trend, icon, color, alert }) => 
 
 const StatCard: React.FC<any> = ({ title, value, subtitle, icon, color }) => {
   const colorClasses: any = {
-    green: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 text-green-700 dark:text-green-300',
-    yellow: 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800 text-yellow-700 dark:text-yellow-300',
-    blue: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300',
+    green: { bg: 'bg-success/5', border: 'border-success/20', text: 'text-success', iconBg: 'bg-success/10' },
+    yellow: { bg: 'bg-warning/5', border: 'border-warning/20', text: 'text-warning', iconBg: 'bg-warning/10' },
+    blue: { bg: 'bg-primary/5', border: 'border-primary/20', text: 'text-primary', iconBg: 'bg-primary/10' },
   };
+  
+  const colors = colorClasses[color] || colorClasses.green;
+  
   return (
-    <div className={`rounded-2xl p-6 border ${colorClasses[color]}`}>
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ scale: 1.02, y: -2 }}
+      className={`glass rounded-2xl p-5 sm:p-6 border-2 ${colors.border} ${colors.bg} hover:shadow-xl transition-all duration-300`}
+    >
       <div className="flex items-center gap-3 mb-3">
-        {icon}
-        <span className="text-sm font-medium">{title}</span>
+        <div className={`p-2 rounded-lg ${colors.iconBg}`}>
+          {icon}
+        </div>
+        <span className="text-sm font-medium text-foreground">{title}</span>
       </div>
-      <p className="text-2xl font-black mb-1">{value}</p>
-      <p className="text-xs opacity-80">{subtitle}</p>
-    </div>
+      <p className={`text-2xl sm:text-3xl font-black mb-1 ${colors.text}`}>{value}</p>
+      <p className="text-xs text-muted-foreground">{subtitle}</p>
+    </motion.div>
   );
 };
 
@@ -1558,19 +1867,21 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
       exit={{ opacity: 0, y: -20 }}
       className="space-y-6"
     >
-      {/* Filtros */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
-        <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-          <Search className="w-5 h-5 text-purple-500" />
+      {/* Filtros Premium */}
+      <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
+        <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-foreground">
+          <div className="p-1.5 rounded-lg bg-primary/10">
+            <Search className="w-5 h-5 text-primary" />
+          </div>
           Filtros
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-2">Ação</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Ação</label>
             <select
               value={filtrosAuditoria.acao || ''}
               onChange={(e) => handleFiltroChange('acao', e.target.value || undefined)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             >
               <option value="">Todas</option>
               {Object.entries(acoesTraduzidas).map(([key, label]) => (
@@ -1579,41 +1890,43 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">Nº Lote</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Nº Lote</label>
             <input
               type="text"
               value={filtrosAuditoria.numeroLote || ''}
               onChange={(e) => handleFiltroChange('numeroLote', e.target.value || undefined)}
               placeholder="Ex: LOTE-2025-11-001"
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">Data Início</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Data Início</label>
             <input
               type="date"
               value={filtrosAuditoria.dataInicio || ''}
               onChange={(e) => handleFiltroChange('dataInicio', e.target.value || undefined)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">Data Fim</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Data Fim</label>
             <input
               type="date"
               value={filtrosAuditoria.dataFim || ''}
               onChange={(e) => handleFiltroChange('dataFim', e.target.value || undefined)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
         </div>
       </div>
 
-      {/* Timeline de Auditoria */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
+      {/* Timeline de Auditoria Premium */}
+      <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold flex items-center gap-2">
-            <Shield className="w-6 h-6 text-purple-500" />
+          <h3 className="text-xl font-bold flex items-center gap-2 text-foreground">
+            <div className="p-1.5 rounded-lg bg-primary/10">
+              <Shield className="w-6 h-6 text-primary" />
+            </div>
             Auditoria Financeira
             {!loadingAuditoria && (
               <span className="text-sm text-muted-foreground font-normal">
@@ -1621,33 +1934,39 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
               </span>
             )}
           </h3>
-          <button
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
             onClick={carregarAuditoria}
             disabled={loadingAuditoria}
-            className="px-4 py-2 bg-purple-500 text-white rounded-lg text-sm font-medium hover:bg-purple-600 transition-colors disabled:opacity-50 flex items-center gap-2"
+            className="px-4 py-2 bg-gradient-to-r from-primary to-primary-light text-primary-foreground rounded-lg text-sm font-medium shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all disabled:opacity-50 flex items-center gap-2"
           >
             <RefreshCw className={`w-4 h-4 ${loadingAuditoria ? 'animate-spin' : ''}`} />
             Atualizar
-          </button>
+          </motion.button>
         </div>
 
         {loadingAuditoria ? (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-8 h-8 text-purple-500 animate-spin" />
+            <Loader2 className="w-8 h-8 text-primary animate-spin" />
           </div>
         ) : auditorias.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <Shield className="w-16 h-16 mx-auto mb-4 opacity-30" />
-            <p className="font-medium mb-2">Nenhum registro de auditoria encontrado</p>
-            <p className="text-sm">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center py-12"
+          >
+            <Shield className="w-16 h-16 mx-auto mb-4 text-muted-foreground opacity-30" />
+            <p className="font-medium mb-2 text-foreground">Nenhum registro de auditoria encontrado</p>
+            <p className="text-sm text-muted-foreground">
               {filtrosAuditoria.dataInicio || filtrosAuditoria.dataFim || filtrosAuditoria.acao || filtrosAuditoria.numeroLote
                 ? 'Tente ajustar os filtros para ver mais resultados'
                 : 'As ações financeiras aparecerão aqui automaticamente'}
             </p>
-          </div>
+          </motion.div>
         ) : (
           <>
-            <div className="relative border-l-2 border-gray-200 dark:border-gray-700 ml-3 space-y-8 py-4">
+            <div className="relative border-l-2 border-border/50 ml-3 space-y-8 py-4">
               {auditorias.map((auditoria, index) => (
                 <motion.div
                   key={auditoria.id}
@@ -1656,9 +1975,9 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
                   transition={{ delay: index * 0.05 }}
                   className="relative pl-8"
                 >
-                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-purple-500 border-4 border-white dark:border-gray-800" />
+                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-primary border-4 border-background" />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1">
-                    <span className="text-sm font-bold text-purple-600 dark:text-purple-400">
+                    <span className="text-sm font-bold text-primary">
                       {acoesTraduzidas[auditoria.acao] || auditoria.acao}
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -1666,7 +1985,7 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
                     </span>
                   </div>
                   {auditoria.numeroLote && (
-                    <p className="text-gray-900 dark:text-gray-100 font-medium">
+                    <p className="text-foreground font-medium">
                       Lote: {auditoria.numeroLote}
                     </p>
                   )}
@@ -1675,10 +1994,10 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
                   </p>
                   {auditoria.metadata && (
                     <details className="mt-2 text-xs">
-                      <summary className="cursor-pointer text-purple-500 hover:text-purple-600">
+                      <summary className="cursor-pointer text-primary hover:text-primary/80">
                         Ver detalhes
                       </summary>
-                      <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded overflow-x-auto">
+                      <pre className="mt-2 p-2 glass rounded-lg border border-border/50 overflow-x-auto text-foreground">
                         {JSON.stringify(auditoria.metadata, null, 2)}
                       </pre>
                     </details>
@@ -1687,26 +2006,30 @@ const AuditoriaView: React.FC<AuditoriaViewProps> = ({
               ))}
             </div>
 
-            {/* Paginação */}
+            {/* Paginação Premium */}
             {paginacaoAuditoria.totalPaginas > 1 && (
-              <div className="flex items-center justify-between mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                <button
+              <div className="flex items-center justify-between mt-6 pt-6 border-t border-border/50">
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => handlePaginaChange(paginacaoAuditoria.pagina - 1)}
                   disabled={paginacaoAuditoria.pagina === 1}
-                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                  className="px-4 py-2 glass border border-border/50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent/50 transition-all text-foreground"
                 >
                   Anterior
-                </button>
+                </motion.button>
                 <span className="text-sm text-muted-foreground">
                   Página {paginacaoAuditoria.pagina} de {paginacaoAuditoria.totalPaginas}
                 </span>
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => handlePaginaChange(paginacaoAuditoria.pagina + 1)}
                   disabled={paginacaoAuditoria.pagina === paginacaoAuditoria.totalPaginas}
-                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                  className="px-4 py-2 glass border border-border/50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent/50 transition-all text-foreground"
                 >
                   Próxima
-                </button>
+                </motion.button>
               </div>
             )}
           </>
@@ -1787,37 +2110,39 @@ const RelatoriosView: React.FC<RelatoriosViewProps> = ({
       exit={{ opacity: 0, y: -20 }}
       className="space-y-6"
     >
-      {/* Filtros */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg no-print">
-        <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-          <Search className="w-5 h-5 text-blue-500" />
+      {/* Filtros Premium */}
+      <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg no-print">
+        <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-foreground">
+          <div className="p-1.5 rounded-lg bg-primary/10">
+            <Search className="w-5 h-5 text-primary" />
+          </div>
           Filtros de Período
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-2">Data Início</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Data Início</label>
             <input
               type="date"
               value={filtrosRelatorios.dataInicio || ''}
               onChange={(e) => handleFiltroRelatorioChange('dataInicio', e.target.value || undefined)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">Data Fim</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Data Fim</label>
             <input
               type="date"
               value={filtrosRelatorios.dataFim || ''}
               onChange={(e) => handleFiltroRelatorioChange('dataFim', e.target.value || undefined)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">Campanha</label>
+            <label className="block text-sm font-medium mb-2 text-foreground">Campanha</label>
             <select
               value={filtrosRelatorios.campanhaId || ''}
               onChange={(e) => handleFiltroRelatorioChange('campanhaId', e.target.value || undefined)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg"
+              className="w-full px-3 py-2 bg-background/60 dark:bg-background/40 border-2 border-border/50 rounded-lg text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
             >
               <option value="">Todas as Campanhas</option>
               {campanhas.map((campanha) => (
@@ -1828,10 +2153,12 @@ const RelatoriosView: React.FC<RelatoriosViewProps> = ({
             </select>
           </div>
           <div className="flex items-end gap-2">
-            <button
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={handleAplicarFiltros}
               disabled={loadingRelatorios}
-              className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg font-medium hover:bg-blue-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 px-4 py-2 bg-gradient-to-r from-primary to-primary-light text-primary-foreground rounded-lg font-medium shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loadingRelatorios ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1839,107 +2166,135 @@ const RelatoriosView: React.FC<RelatoriosViewProps> = ({
                 <RefreshCw className="w-4 h-4" />
               )}
               Atualizar
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={handleImprimirRelatorio}
-              className="px-4 py-2 bg-gray-500 text-white rounded-lg font-medium hover:bg-gray-600 transition-colors flex items-center gap-2"
+              className="px-4 py-2 glass border border-border/50 text-foreground rounded-lg font-medium hover:bg-accent/50 transition-all flex items-center gap-2"
               title="Imprimir/Exportar PDF"
             >
               <Download className="w-4 h-4" />
               PDF
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>
 
       {loadingRelatorios ? (
-        <div className="flex items-center justify-center py-12 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
-          <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+        <div className="flex items-center justify-center py-12 glass rounded-2xl border-2 border-border/50">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
         </div>
       ) : (
         <>
-          {/* Seção 1: KPIs e Métricas Gerais */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
-            <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-              <Activity className="w-6 h-6 text-emerald-500" />
+          {/* Seção 1: KPIs e Métricas Gerais Premium */}
+          <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
+            <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-foreground">
+              <div className="p-1.5 rounded-lg bg-primary/10">
+                <Activity className="w-6 h-6 text-primary" />
+              </div>
               Métricas Gerais
             </h3>
             
             {metricas ? (
               <>
-                {/* Cards de KPIs */}
+                {/* Cards de KPIs Premium */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                  <div className="p-4 bg-gradient-to-br from-emerald-50 to-green-50 dark:from-emerald-900/20 dark:to-green-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    whileHover={{ scale: 1.02, y: -2 }}
+                    className="p-4 glass rounded-xl border-2 border-success/20 bg-success/5"
+                  >
                     <div className="flex items-center gap-2 mb-2">
-                      <DollarSign className="w-5 h-5 text-emerald-600" />
-                      <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Total Pago</span>
+                      <DollarSign className="w-5 h-5 text-success" />
+                      <span className="text-sm font-medium text-success">Total Pago</span>
                     </div>
-                    <p className="text-2xl font-black text-emerald-900 dark:text-emerald-100">
+                    <p className="text-2xl font-black text-success">
                       R$ {metricas.totalPago.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 }}
+                    whileHover={{ scale: 1.02, y: -2 }}
+                    className="p-4 glass rounded-xl border-2 border-primary/20 bg-primary/5"
+                  >
                     <div className="flex items-center gap-2 mb-2">
-                      <Receipt className="w-5 h-5 text-blue-600" />
-                      <span className="text-sm font-medium text-blue-700 dark:text-blue-300">Lotes Pagos</span>
+                      <Receipt className="w-5 h-5 text-primary" />
+                      <span className="text-sm font-medium text-primary">Lotes Pagos</span>
                     </div>
-                    <p className="text-2xl font-black text-blue-900 dark:text-blue-100">
+                    <p className="text-2xl font-black text-primary">
                       {metricas.totalLotesPagos}
                     </p>
-                    <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       {metricas.totalLotesPendentes} pendentes
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="p-4 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl border border-purple-200 dark:border-purple-800">
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                    whileHover={{ scale: 1.02, y: -2 }}
+                    className="p-4 glass rounded-xl border-2 border-purple-500/20 bg-purple-500/5"
+                  >
                     <div className="flex items-center gap-2 mb-2">
-                      <Target className="w-5 h-5 text-purple-600" />
-                      <span className="text-sm font-medium text-purple-700 dark:text-purple-300">Ticket Médio</span>
+                      <Target className="w-5 h-5 text-purple-500" />
+                      <span className="text-sm font-medium text-purple-500">Ticket Médio</span>
                     </div>
-                    <p className="text-2xl font-black text-purple-900 dark:text-purple-100">
+                    <p className="text-2xl font-black text-purple-500">
                       R$ {metricas.ticketMedio.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="p-4 bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 rounded-xl border border-orange-200 dark:border-orange-800">
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 }}
+                    whileHover={{ scale: 1.02, y: -2 }}
+                    className="p-4 glass rounded-xl border-2 border-warning/20 bg-warning/5"
+                  >
                     <div className="flex items-center gap-2 mb-2">
-                      <Users className="w-5 h-5 text-orange-600" />
-                      <span className="text-sm font-medium text-orange-700 dark:text-orange-300">Usuários Pagos</span>
+                      <Users className="w-5 h-5 text-warning" />
+                      <span className="text-sm font-medium text-warning">Usuários Pagos</span>
                     </div>
-                    <p className="text-2xl font-black text-orange-900 dark:text-orange-100">
+                    <p className="text-2xl font-black text-warning">
                       {metricas.usuariosUnicosPagos}
                     </p>
-                  </div>
+                  </motion.div>
                 </div>
 
-                {/* Gráfico de Evolução Temporal */}
+                {/* Gráfico de Evolução Temporal Premium */}
                 {dadosGraficoEvolucao.length > 0 && (
                   <div className="mt-6">
-                    <h4 className="text-lg font-bold mb-4">Evolução Temporal (Últimos 6 Meses)</h4>
+                    <h4 className="text-lg font-bold mb-4 text-foreground">Evolução Temporal (Últimos 6 Meses)</h4>
                     <ResponsiveContainer width="100%" height={300}>
                       <AreaChart data={dadosGraficoEvolucao}>
                         <defs>
                           <linearGradient id="colorValor" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                            <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                            <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                            <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="mes" stroke="#6b7280" />
-                        <YAxis stroke="#6b7280" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="mes" stroke="hsl(var(--muted-foreground))" />
+                        <YAxis stroke="hsl(var(--muted-foreground))" />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                            border: '1px solid #e5e7eb',
+                            backgroundColor: 'hsl(var(--card))',
+                            border: '1px solid hsl(var(--border))',
                             borderRadius: '8px',
+                            color: 'hsl(var(--foreground))',
                           }}
                           formatter={(value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                         />
                         <Area
                           type="monotone"
                           dataKey="valor"
-                          stroke="#10b981"
+                          stroke="hsl(var(--primary))"
                           strokeWidth={2}
                           fillOpacity={1}
                           fill="url(#colorValor)"
@@ -1950,18 +2305,24 @@ const RelatoriosView: React.FC<RelatoriosViewProps> = ({
                 )}
               </>
             ) : (
-              <div className="text-center py-8 text-muted-foreground">
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-center py-8 text-muted-foreground"
+              >
                 Nenhum dado disponível para o período selecionado
-              </div>
+              </motion.div>
             )}
           </div>
 
-          {/* Seção 2: Rankings */}
+          {/* Seção 2: Rankings Premium */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Ranking de Óticas */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
-              <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-                <Building2 className="w-6 h-6 text-blue-500" />
+            {/* Ranking de Óticas Premium */}
+            <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
+              <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-foreground">
+                <div className="p-1.5 rounded-lg bg-primary/10">
+                  <Building2 className="w-6 h-6 text-primary" />
+                </div>
                 Top 10 Óticas (Volume Pago)
               </h3>
               {rankingOticas.length > 0 ? (
@@ -1972,41 +2333,48 @@ const RelatoriosView: React.FC<RelatoriosViewProps> = ({
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: index * 0.05 }}
-                      className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                      whileHover={{ scale: 1.02, x: 4 }}
+                      className="flex items-center justify-between p-4 glass rounded-xl border border-border/50 hover:border-primary/30 transition-all"
                     >
                       <div className="flex items-center gap-4">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-white ${
-                          index === 0 ? 'bg-yellow-500' :
-                          index === 1 ? 'bg-gray-400' :
-                          index === 2 ? 'bg-orange-600' :
-                          'bg-blue-500'
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-primary-foreground shadow-lg ${
+                          index === 0 ? 'bg-gradient-to-br from-warning to-warning/80' :
+                          index === 1 ? 'bg-gradient-to-br from-muted-foreground to-muted-foreground/80' :
+                          index === 2 ? 'bg-gradient-to-br from-orange-600 to-orange-700' :
+                          'bg-gradient-to-br from-primary to-primary-light'
                         }`}>
                           {item.posicao}
                         </div>
                         <div>
-                          <p className="font-bold">{item.optica.nome}</p>
+                          <p className="font-bold text-foreground">{item.optica.nome}</p>
                           <p className="text-xs text-muted-foreground">
                             {item.optica.cidade}/{item.optica.estado} • {item.numeroPagamentos} pagamentos
                           </p>
                         </div>
                       </div>
-                      <p className="font-bold text-lg">
+                      <p className="font-bold text-lg text-foreground">
                         R$ {item.totalPago.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </p>
                     </motion.div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 text-muted-foreground">
+                <motion.div 
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="text-center py-8 text-muted-foreground"
+                >
                   Nenhuma ótica encontrada no período
-                </div>
+                </motion.div>
               )}
             </div>
 
-            {/* Performance de Vendedores */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-lg">
-              <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-                <Users className="w-6 h-6 text-orange-500" />
+            {/* Performance de Vendedores Premium */}
+            <div className="glass rounded-2xl p-5 sm:p-6 border-2 border-border/50 shadow-lg">
+              <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-foreground">
+                <div className="p-1.5 rounded-lg bg-warning/10">
+                  <Users className="w-6 h-6 text-warning" />
+                </div>
                 Top 20 Vendedores (Valor Recebido)
               </h3>
               {performanceVendedores.length > 0 ? (
@@ -2017,29 +2385,34 @@ const RelatoriosView: React.FC<RelatoriosViewProps> = ({
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: index * 0.03 }}
-                      className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                      whileHover={{ scale: 1.02, x: 4 }}
+                      className="flex items-center justify-between p-3 glass rounded-xl border border-border/50 hover:border-warning/30 transition-all"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-orange-400 to-pink-500 text-white flex items-center justify-center font-bold text-sm">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-warning to-warning/80 text-primary-foreground flex items-center justify-center font-bold text-sm shadow-md">
                           {item.posicao}
                         </div>
                         <div>
-                          <p className="font-semibold text-sm">{item.vendedor.nome}</p>
+                          <p className="font-semibold text-sm text-foreground">{item.vendedor.nome}</p>
                           <p className="text-xs text-muted-foreground">
                             {item.vendedor.optica?.nome || 'Sem ótica'} • {item.numeroPagamentos} pag.
                           </p>
                         </div>
                       </div>
-                      <p className="font-bold text-sm">
+                      <p className="font-bold text-sm text-foreground">
                         R$ {item.totalRecebido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </p>
                     </motion.div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 text-muted-foreground">
+                <motion.div 
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="text-center py-8 text-muted-foreground"
+                >
                   Nenhum vendedor encontrado no período
-                </div>
+                </motion.div>
               )}
             </div>
           </div>

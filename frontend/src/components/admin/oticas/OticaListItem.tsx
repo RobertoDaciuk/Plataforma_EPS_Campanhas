@@ -91,13 +91,13 @@ export default function OticaListItem({
   // ==========================================================================
 
   return (
-    <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-all duration-200">
+    <div className="group relative overflow-hidden rounded-xl border border-border/50 glass hover:shadow-lg transition-all duration-200">
       {/* Barra de Status (Lateral Esquerda) */}
       <div
         className={`absolute left-0 top-0 bottom-0 w-1 ${
           otica.ativa
-            ? 'bg-gradient-to-b from-emerald-500 to-green-600'
-            : 'bg-gradient-to-b from-gray-400 to-gray-500'
+            ? 'bg-gradient-to-b from-success to-success/80'
+            : 'bg-gradient-to-b from-muted-foreground/50 to-muted-foreground/30'
         }`}
       />
 
@@ -110,23 +110,23 @@ export default function OticaListItem({
             <div
               className={`flex-shrink-0 rounded-lg p-2.5 ${
                 otica.ativa
-                  ? 'bg-gradient-to-br from-blue-500 to-indigo-600'
-                  : 'bg-gradient-to-br from-gray-400 to-gray-500'
+                  ? 'bg-gradient-to-br from-primary to-primary-light'
+                  : 'bg-gradient-to-br from-muted to-muted-foreground/50'
               }`}
             >
-              <Building2 className="h-5 w-5 text-white" />
+              <Building2 className="h-5 w-5 text-primary-foreground" />
             </div>
 
             {/* Nome + CNPJ + Código */}
             <div className="min-w-0 flex-1">
-              <h3 className="text-lg font-bold text-gray-900 truncate">
+              <h3 className="text-lg font-bold text-foreground truncate">
                 {otica.nome}
               </h3>
-              <p className="text-sm font-mono text-gray-500 mt-0.5">
+              <p className="text-sm font-mono text-muted-foreground mt-0.5">
                 {formatCNPJ(otica.cnpj)}
               </p>
               {otica.codigoOtica && (
-                <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                <p className="text-xs text-muted-foreground/70 mt-1 flex items-center gap-1">
                   <span className="font-medium">Código:</span>
                   <span className="font-mono">{otica.codigoOtica}</span>
                 </p>
@@ -140,13 +140,13 @@ export default function OticaListItem({
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
                 otica.ativa
-                  ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                  : 'bg-gray-100 text-gray-600 border border-gray-200'
+                  ? 'bg-success/10 text-success border border-success/20'
+                  : 'bg-muted text-muted-foreground border border-border'
               }`}
             >
               <div
                 className={`w-1.5 h-1.5 rounded-full ${
-                  otica.ativa ? 'bg-emerald-500' : 'bg-gray-400'
+                  otica.ativa ? 'bg-success' : 'bg-muted-foreground'
                 }`}
               />
               {otica.ativa ? 'Ativa' : 'Inativa'}
@@ -154,12 +154,12 @@ export default function OticaListItem({
 
             {/* Badge: Matriz ou Filial */}
             {otica.ehMatriz ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-500 border border-purple-500/20">
                 <Network className="h-3 w-3" />
                 Matriz
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
                 Filial
               </span>
             )}
@@ -170,8 +170,8 @@ export default function OticaListItem({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           {/* Localização */}
           {(otica.cidade || otica.estado) && (
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <MapPin className="h-4 w-4 text-gray-400 flex-shrink-0" />
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <MapPin className="h-4 w-4 text-muted-foreground/60 flex-shrink-0" />
               <span className="truncate">
                 {otica.cidade}
                 {otica.cidade && otica.estado && ', '}
@@ -182,23 +182,23 @@ export default function OticaListItem({
 
           {/* Telefone */}
           {otica.telefone && (
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Phone className="h-4 w-4 text-gray-400 flex-shrink-0" />
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Phone className="h-4 w-4 text-muted-foreground/60 flex-shrink-0" />
               <span className="truncate">{otica.telefone}</span>
             </div>
           )}
 
           {/* Email */}
           {otica.email && (
-            <div className="flex items-center gap-2 text-sm text-gray-600 sm:col-span-2">
-              <Mail className="h-4 w-4 text-gray-400 flex-shrink-0" />
+            <div className="flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
+              <Mail className="h-4 w-4 text-muted-foreground/60 flex-shrink-0" />
               <span className="truncate">{otica.email}</span>
             </div>
           )}
 
           {/* Se for Filial, mostrar a Matriz */}
           {!otica.ehMatriz && otica.matriz && (
-            <div className="flex items-center gap-2 text-sm text-gray-600 sm:col-span-2">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
               <Network className="h-4 w-4 text-purple-500 flex-shrink-0" />
               <span className="truncate">
                 <span className="font-medium">Matriz:</span> {otica.matriz.nome}
@@ -208,11 +208,11 @@ export default function OticaListItem({
         </div>
 
         {/* Ações */}
-        <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-100">
+        <div className="flex flex-wrap gap-2 pt-3 border-t border-border/50">
           {/* Botão: Editar */}
           <button
             onClick={() => onEdit(otica)}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-primary bg-primary/10 hover:bg-primary/20 border border-primary/20 transition-colors"
           >
             <Edit className="h-4 w-4" />
             Editar
@@ -223,8 +223,8 @@ export default function OticaListItem({
             onClick={handleToggle}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
               otica.ativa
-                ? 'text-red-700 bg-red-50 hover:bg-red-100 border border-red-200'
-                : 'text-green-700 bg-green-50 hover:bg-green-100 border border-green-200'
+                ? 'text-destructive bg-destructive/10 hover:bg-destructive/20 border border-destructive/20'
+                : 'text-success bg-success/10 hover:bg-success/20 border border-success/20'
             }`}
           >
             <Power className="h-4 w-4" />
@@ -234,7 +234,7 @@ export default function OticaListItem({
       </div>
 
       {/* Efeito de Hover (Brilho) */}
-      <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-transparent via-blue-50/0 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+      <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-transparent via-primary/0 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
     </div>
   );
 }

@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import useSWR from "swr";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { formatarDataBR } from "@/lib/timezone";
 import {
   Activity,
   AlertTriangle,
@@ -132,9 +133,7 @@ const formatarMoeda = (valor?: number) => currencyFormatter.format(valor ?? 0);
 
 function formatarData(data?: Date | null | string): string {
   if (!data) return "Nunca";
-  const dateObj = typeof data === "string" ? new Date(data) : data;
-  if (Number.isNaN(dateObj.getTime())) return "—";
-  return format(dateObj, "dd/MM/yy", { locale: ptBR });
+  return formatarDataBR(data, "dd/MM/yy");
 }
 
 function formatarDataRelativa(data?: Date | null | string): string {
@@ -456,7 +455,7 @@ export default function MinhaEquipePage() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `equipe_${format(new Date(), "yyyy-MM-dd")}.csv`;
+    link.download = `equipe_${formatarDataBR(new Date(), "yyyy-MM-dd")}.csv`;
     link.click();
   };
 
@@ -485,16 +484,17 @@ export default function MinhaEquipePage() {
   return (
     <div className="space-y-8 pb-10">
       {/* Header */}
-      <header className="space-y-2">
-        {/* Elemento 'Gestão de equipe' removido conforme solicitado */}
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Minha equipe</h1>
-            <p className="mt-1 text-muted-foreground">
+      <header className="relative overflow-hidden rounded-3xl p-4 sm:p-6 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/20 backdrop-blur-sm">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-primary to-primary-light shadow-lg shadow-primary/30 flex-shrink-0">
+            <Users className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground whitespace-nowrap">Minha equipe</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1 whitespace-nowrap">
               Gerencie, acompanhe e apoie o desenvolvimento de cada vendedor.
             </p>
           </div>
-          {/* Botão Exportar CSV removido conforme solicitado */}
         </div>
       </header>
 

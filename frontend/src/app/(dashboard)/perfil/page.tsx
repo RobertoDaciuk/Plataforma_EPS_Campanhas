@@ -40,7 +40,7 @@ export default function PerfilPage() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-3xl p-8 md:p-10
+        className="relative overflow-hidden rounded-3xl p-4 sm:p-6
                    bg-gradient-to-br from-primary/10 via-primary/5 to-transparent
                    border border-primary/20 backdrop-blur-sm"
       >
@@ -48,40 +48,40 @@ export default function PerfilPage() {
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-primary-light/10 rounded-full blur-3xl -z-10" />
         
-        <div className="relative flex items-start gap-6">
+        <div className="relative flex items-center gap-3 sm:gap-4">
           {/* Avatar/Ícone */}
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-            className="hidden sm:flex items-center justify-center w-20 h-20 rounded-2xl
+            className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-xl
                        bg-gradient-to-br from-primary to-primary-light
-                       shadow-lg shadow-primary/30"
+                       shadow-lg shadow-primary/30 flex-shrink-0"
           >
-            <UserCircle2 className="w-10 h-10 text-primary-foreground" />
+            <UserCircle2 className="w-6 h-6 sm:w-7 sm:h-7 text-primary-foreground" />
           </motion.div>
 
           {/* Texto */}
-          <div className="flex-1 space-y-3">
+          <div className="flex-1 min-w-0">
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.3, duration: 0.5 }}
-              className="flex items-center gap-3"
+              className="flex items-center gap-2 sm:gap-3"
             >
-              <h1 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight whitespace-nowrap">
                 Perfil de <span className="text-gradient">{nomeUsuario}</span>
               </h1>
-              <Sparkles className="w-6 h-6 text-primary animate-pulse" />
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-pulse flex-shrink-0" />
             </motion.div>
             
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4, duration: 0.5 }}
-              className="text-base md:text-lg text-muted-foreground leading-relaxed max-w-2xl"
+              className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap mt-1"
             >
-              Gerencie suas informações pessoais e configurações de segurança com facilidade.
+              Gerencie suas informações pessoais.
             </motion.p>
           </div>
         </div>

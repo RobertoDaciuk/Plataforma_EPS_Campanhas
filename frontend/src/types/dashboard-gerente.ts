@@ -41,6 +41,7 @@ export interface Comissao {
   proximoPagamento: ProximoPagamento | null;
   historico30Dias: number;
   pontosPendentesEquipe: number;
+  valorComissaoPendente: number;
 }
 
 // ============================================================================

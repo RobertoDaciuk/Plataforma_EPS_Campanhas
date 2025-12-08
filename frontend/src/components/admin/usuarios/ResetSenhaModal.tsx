@@ -20,6 +20,7 @@
 
 import { useState, useEffect, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
+import { motion } from 'framer-motion';
 import { X, KeyRound, Copy, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import api from '@/lib/axios';
 import toast from 'react-hot-toast';
@@ -130,7 +131,7 @@ export default function ResetSenhaModal({
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm" />
         </Transition.Child>
 
         {/* Container do Modal */}
@@ -145,14 +146,14 @@ export default function ResetSenhaModal({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-lg transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all">
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-200 bg-gradient-to-r from-amber-600 to-orange-600 px-6 py-5">
+              <Dialog.Panel className="w-full max-w-lg transform overflow-hidden rounded-2xl bg-card border-2 border-border/50 shadow-2xl backdrop-blur-xl transition-all">
+                {/* Header Premium */}
+                <div className="flex items-center justify-between border-b-2 border-border/50 bg-gradient-to-br from-warning/20 via-warning/10 to-warning/5 px-6 py-5">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-full bg-white/20 p-2">
-                      <KeyRound className="h-6 w-6 text-white" />
+                    <div className="rounded-xl bg-warning/20 p-2.5 backdrop-blur-sm">
+                      <KeyRound className="h-6 w-6 text-warning" />
                     </div>
-                    <Dialog.Title className="text-xl font-bold text-white">
+                    <Dialog.Title className="text-xl font-bold text-foreground">
                       Resetar Senha
                     </Dialog.Title>
                   </div>
@@ -160,7 +161,7 @@ export default function ResetSenhaModal({
                     type="button"
                     onClick={onClose}
                     disabled={isLoading}
-                    className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white disabled:opacity-50"
+                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -170,18 +171,26 @@ export default function ResetSenhaModal({
                 <div className="p-6">
                   {/* Informações do Usuário */}
                   {usuario && (
-                    <div className="mb-6 rounded-lg bg-gray-50 border border-gray-200 p-4">
-                      <p className="text-sm text-gray-600 mb-1">Resetar senha para:</p>
-                      <p className="text-lg font-bold text-gray-900">{usuario.nome}</p>
-                      <p className="text-sm text-gray-600 mt-1">{usuario.email}</p>
-                    </div>
+                    <motion.div 
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mb-6 glass rounded-lg border-2 border-border/50 p-4"
+                    >
+                      <p className="text-sm text-muted-foreground mb-1">Resetar senha para:</p>
+                      <p className="text-lg font-bold text-foreground">{usuario.nome}</p>
+                      <p className="text-sm text-muted-foreground mt-1">{usuario.email}</p>
+                    </motion.div>
                   )}
 
                   {/* Alerta de Instruções */}
                   {!tokenGerado && (
-                    <div className="mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 flex gap-3">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div className="text-sm text-amber-800">
+                    <motion.div 
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="mb-6 rounded-lg bg-warning/10 border border-warning/20 p-4 flex gap-3"
+                    >
+                      <AlertCircle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+                      <div className="text-sm text-warning">
                         <p className="font-semibold mb-2">Como funciona:</p>
                         <ol className="list-decimal list-inside space-y-1">
                           <li>Clique em "Gerar Token Temporário"</li>
@@ -190,15 +199,21 @@ export default function ResetSenhaModal({
                           <li>O usuário usa o token para redefinir a senha</li>
                         </ol>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
 
                   {/* Botão: Gerar Token */}
                   {!tokenGerado && (
-                    <button
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
                       onClick={handleGerarToken}
                       disabled={isLoading}
-                      className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 text-white font-semibold shadow-lg shadow-amber-500/30 hover:from-amber-700 hover:to-orange-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg 
+                                 bg-gradient-to-r from-warning to-warning/80 
+                                 text-primary-foreground font-semibold 
+                                 shadow-lg shadow-warning/30 hover:shadow-warning/50 
+                                 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isLoading ? (
                         <>
@@ -211,16 +226,20 @@ export default function ResetSenhaModal({
                           Gerar Token Temporário
                         </>
                       )}
-                    </button>
+                    </motion.button>
                   )}
 
                   {/* Token Gerado */}
                   {tokenGerado && (
-                    <div className="space-y-4">
+                    <motion.div 
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="space-y-4"
+                    >
                       {/* Alerta de Sucesso */}
-                      <div className="rounded-lg bg-green-50 border border-green-200 p-4 flex gap-3">
-                        <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <div className="text-sm text-green-800">
+                      <div className="rounded-lg bg-success/10 border border-success/20 p-4 flex gap-3">
+                        <CheckCircle className="h-5 w-5 text-success flex-shrink-0 mt-0.5" />
+                        <div className="text-sm text-success">
                           <p className="font-semibold mb-1">Token gerado com sucesso!</p>
                           <p>Copie o token abaixo e envie ao usuário.</p>
                         </div>
@@ -228,7 +247,7 @@ export default function ResetSenhaModal({
 
                       {/* Campo do Token */}
                       <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        <label className="block text-sm font-semibold text-foreground mb-2">
                           Token Temporário
                         </label>
                         <div className="relative">
@@ -236,14 +255,16 @@ export default function ResetSenhaModal({
                             type="text"
                             value={tokenGerado}
                             readOnly
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 text-sm font-mono bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                            className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-3 pr-12 text-sm font-mono text-foreground focus:outline-none focus:ring-4 focus:ring-warning/20 focus:border-warning"
                           />
-                          <button
+                          <motion.button
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
                             onClick={handleCopiarToken}
                             className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-md transition-all ${
                               copiado
-                                ? 'bg-green-100 text-green-700'
-                                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                                ? 'bg-success/20 text-success'
+                                : 'bg-muted text-muted-foreground hover:bg-accent'
                             }`}
                             title="Copiar token"
                           >
@@ -252,20 +273,22 @@ export default function ResetSenhaModal({
                             ) : (
                               <Copy className="h-5 w-5" />
                             )}
-                          </button>
+                          </motion.button>
                         </div>
-                        <p className="mt-2 text-xs text-gray-500">
+                        <p className="mt-2 text-xs text-muted-foreground">
                           Este token expira em 15 minutos
                         </p>
                       </div>
 
                       {/* Botão: Copiar Token (Grande) */}
-                      <button
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
                         onClick={handleCopiarToken}
                         className={`w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold shadow-lg transition-all ${
                           copiado
-                            ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow-green-500/30'
-                            : 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-amber-500/30 hover:from-amber-700 hover:to-orange-700'
+                            ? 'bg-gradient-to-r from-success to-success/80 text-primary-foreground shadow-success/30'
+                            : 'bg-gradient-to-r from-warning to-warning/80 text-primary-foreground shadow-warning/30 hover:shadow-warning/50'
                         }`}
                       >
                         {copiado ? (
@@ -279,15 +302,15 @@ export default function ResetSenhaModal({
                             Copiar Token
                           </>
                         )}
-                      </button>
-                    </div>
+                      </motion.button>
+                    </motion.div>
                   )}
 
                   {/* Footer */}
-                  <div className="mt-6 pt-6 border-t border-gray-200">
+                  <div className="mt-6 pt-6 border-t border-border/50">
                     <button
                       onClick={onClose}
-                      className="w-full px-5 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                      className="w-full px-5 py-2.5 rounded-lg border-2 border-border text-sm font-semibold text-foreground hover:bg-accent transition-colors"
                     >
                       {tokenGerado ? 'Fechar' : 'Cancelar'}
                     </button>

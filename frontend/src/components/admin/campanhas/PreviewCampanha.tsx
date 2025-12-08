@@ -38,11 +38,10 @@ import {
   Gift,
   GiftIcon,
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { WizardState } from './CriarCampanhaWizard';
 import { getImageUrl } from '@/lib/image-url';
 import { Badge } from '@/components/ui/badge';
+import { formatarDataBR, converterParaBR } from '@/lib/timezone';
 
 interface PreviewCampanhaProps {
   state: WizardState;
@@ -86,7 +85,7 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
         {/* Card Container - MESMO DESIGN DO VENDEDOR */}
         <div className="block h-full glass rounded-xl overflow-hidden border border-border/50 transition-all duration-300">
           {/* Imagem 16:9 ou Gradiente de Fallback */}
-          <div className="relative w-full h-40 overflow-hidden">
+          <div className="relative w-full h-32 sm:h-36 overflow-hidden">
             {imagemPreviewUrl ? (
               <img
                 src={imagemPreviewUrl}
@@ -103,14 +102,14 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
           </div>
 
           {/* Conteúdo do Card */}
-          <div className="p-5">
+          <div className="p-3 sm:p-4">
             {/* Header - Título e Badges */}
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex-1 min-w-0 mr-3">
-                <h3 className="text-lg font-semibold mb-1 transition-colors line-clamp-1">
+            <div className="flex items-start justify-between mb-2">
+              <div className="flex-1 min-w-0 mr-2">
+                <h3 className="text-base sm:text-lg font-semibold mb-0.5 transition-colors line-clamp-1">
                   {state.titulo || 'Título da Campanha'}
                 </h3>
-                <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+                <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-snug">
                   {state.descricao || 'Descrição da campanha...'}
                 </p>
               </div>
@@ -139,7 +138,7 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
             </div>
 
             {/* Pontos (NÃO R$, mas PONTOS) */}
-            <div className="flex items-center space-x-4 mb-3 pb-3 border-b border-border/30">
+            <div className="flex items-center space-x-3 sm:space-x-4 mb-2 pb-2 border-b border-border/30">
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
                   <span aria-hidden><GiftIcon className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /></span>
@@ -156,11 +155,11 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
             </div>
 
             {/* Período da Campanha */}
-            <div className="flex items-center space-x-2 text-xs text-muted-foreground mb-3">
+            <div className="flex items-center space-x-2 text-xs text-muted-foreground mb-2">
               <CalendarDays className="w-4 h-4" />
               <span>
                 {state.dataInicio && state.dataFim
-                  ? `${format(new Date(state.dataInicio), 'dd MMM yyyy', { locale: ptBR })} até ${format(new Date(state.dataFim), 'dd MMM yyyy', { locale: ptBR })}`
+                  ? `${formatarDataBR(converterParaBR(state.dataInicio + 'T00:00:00'), 'dd MMM yyyy')} até ${formatarDataBR(converterParaBR(state.dataFim + 'T00:00:00'), 'dd MMM yyyy')}`
                   : 'Período não definido'}
               </span>
             </div>
@@ -183,7 +182,7 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
         </div>
 
         {/* Badge "PREVIEW" no canto */}
-        <div className="absolute -top-2 -right-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg z-10">
+        <div className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-0.5 sm:py-1 rounded-full shadow-lg z-10">
           PREVIEW
         </div>
       </motion.div>
@@ -204,47 +203,47 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
     }
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-2 sm:space-y-3">
         {state.cartelas.map((cartela, index) => (
           <motion.div
             key={index}
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow"
+            className="bg-white rounded-lg sm:rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow"
           >
             {/* Header da Cartela */}
-            <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-4 text-white">
+            <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-2.5 sm:p-3 text-white">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center font-bold">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs sm:text-sm flex-shrink-0">
                     {cartela.numeroCartela}
                   </div>
-                  <div>
-                    <h4 className="font-bold">{cartela.descricao || `Cartela ${cartela.numeroCartela}`}</h4>
-                    <p className="text-xs opacity-90">{cartela.requisitos.length} requisito(s)</p>
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-sm sm:text-base truncate">{cartela.descricao || `Cartela ${cartela.numeroCartela}`}</h4>
+                    <p className="text-[10px] sm:text-xs opacity-90">{cartela.requisitos.length} requisito(s)</p>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Requisitos */}
-            <div className="p-4 space-y-3">
+            <div className="p-2.5 sm:p-3 space-y-2">
               {cartela.requisitos.map((requisito, reqIndex) => (
                 <div
                   key={reqIndex}
-                  className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200"
+                  className="flex items-start gap-2 sm:gap-2.5 p-2 sm:p-2.5 bg-gray-50 rounded-lg border border-gray-200"
                 >
                   <div className="flex-shrink-0">
-                    <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-[10px] sm:text-xs font-bold">
                       {requisito.ordem}
                     </div>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900">
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 line-clamp-2">
                       {requisito.descricao || `Requisito ${reqIndex + 1}`}
                     </p>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-gray-600">
+                    <div className="flex items-center gap-2 sm:gap-3 mt-1 text-[10px] sm:text-xs text-gray-600">
                       <span className="flex items-center gap-1">
                         <Target className="w-3 h-3" />
                         {requisito.quantidade} {requisito.tipoUnidade === 'PAR' ? 'par(es)' : 'unidade(s)'}
@@ -316,8 +315,8 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
                 <div className="flex items-center gap-1 mt-2 text-xs opacity-90">
                   <Calendar className="w-3 h-3" />
                   <span>
-                    {format(new Date(evento.dataInicio), 'dd/MM', { locale: ptBR })} até{' '}
-                    {format(new Date(evento.dataFim), 'dd/MM/yy', { locale: ptBR })}
+                    {formatarDataBR(converterParaBR(evento.dataInicio + 'T00:00:00'), 'dd/MM')} até{' '}
+                    {formatarDataBR(converterParaBR(evento.dataFim + 'T00:00:00'), 'dd/MM/yy')}
                   </span>
                 </div>
               )}
@@ -437,14 +436,14 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
   return (
     <div className="h-full flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl border border-gray-200/50 overflow-hidden">
       {/* Header do Preview */}
-      <div className="p-6 bg-white border-b border-gray-200">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg">
-            <Sparkles className="w-5 h-5 text-white" />
+      <div className="p-3 sm:p-4 bg-white border-b border-gray-200 flex-shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex-shrink-0">
+            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </div>
-          <div>
-            <h3 className="font-bold text-gray-900">Preview ao Vivo</h3>
-            <p className="text-xs text-gray-600">
+          <div className="min-w-0">
+            <h3 className="font-bold text-sm sm:text-base text-gray-900">Preview ao Vivo</h3>
+            <p className="text-xs text-gray-600 truncate">
               Veja como sua campanha está ficando
             </p>
           </div>
@@ -452,7 +451,7 @@ export default function PreviewCampanha({ state, currentStep }: PreviewCampanhaP
       </div>
 
       {/* Conteúdo do Preview */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
         <AnimatePresence>
           {/* Step 1: Card da Campanha */}
           {currentStep >= 1 && (

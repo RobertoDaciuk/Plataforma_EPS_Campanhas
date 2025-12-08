@@ -45,57 +45,13 @@ interface Props {
   size?: 'lg' | 'md' | 'sm'
 }
 
-/**
- * Badge de Nível - Estilizado
- */
-const NivelBadge: React.FC<{ nivel?: string }> = ({ nivel }) => {
-  if (!nivel) return null
-
-  const config: Record<string, any> = {
-    DIAMANTE: {
-      bg: 'bg-gradient-to-r from-cyan-500/20 to-blue-500/20 border-cyan-400/30',
-      text: 'text-cyan-400',
-      icon: <Sparkles className="w-3 h-3" />,
-    },
-    OURO: {
-      bg: 'bg-gradient-to-r from-yellow-500/20 to-amber-500/20 border-yellow-400/30',
-      text: 'text-yellow-400',
-      icon: <Crown className="w-3 h-3" />,
-    },
-    PRATA: {
-      bg: 'bg-gradient-to-r from-slate-400/20 to-gray-400/20 border-slate-400/30',
-      text: 'text-slate-300',
-      icon: <Trophy className="w-3 h-3" />,
-    },
-    BRONZE: {
-      bg: 'bg-gradient-to-r from-orange-500/20 to-amber-700/20 border-orange-400/30',
-      text: 'text-orange-400',
-      icon: <Award className="w-3 h-3" />,
-    },
-  }
-
-  const style = config[nivel] || config.BRONZE
-
-  return (
-    <div
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border ${style.bg} ${style.text} text-xs font-semibold backdrop-blur-sm`}
-    >
-      {style.icon}
-      <span>{nivel}</span>
-    </div>
-  )
-}
-
 const PodiumCard: React.FC<Props> = ({ user, metric, size: propSize }) => {
-  const { posicao, nome, avatarUrl, nivel, optica } = user
+  const { posicao, nome, avatarUrl, optica } = user
 
-  // Usar apenas pontos reais (valor em R$).
-  const valor = user.rankingPontosReais ?? 0;
-  const valorFormatado = valor.toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const labelMetrica = 'Pontos (R$)';
+  // Pontos como valor inteiro
+  const valor = Math.round(user.rankingPontosReais ?? 0);
+  const valorFormatado = valor.toLocaleString('pt-BR');
+  const labelMetrica = 'Pontos';
 
   // Configuração visual por posição
   const config = {
@@ -177,6 +133,7 @@ const PodiumCard: React.FC<Props> = ({ user, metric, size: propSize }) => {
         ${style.glow} ${style.ring}
         hover:scale-105 transition-transform duration-300
         pt-10
+        z-0
       `}
     >
       {/* Background Gradient */}
@@ -216,7 +173,7 @@ const PodiumCard: React.FC<Props> = ({ user, metric, size: propSize }) => {
 
 
       {/* Avatar with Ring */}
-      <div className={`relative ${classes.avatar} mb-4`}>
+      <div className={`relative ${classes.avatar} mb-4 z-10`}>
         <div
           className={`absolute inset-0 rounded-full bg-gradient-to-br ${style.gradient} ${style.ring} blur-sm`}
         />
@@ -242,9 +199,6 @@ const PodiumCard: React.FC<Props> = ({ user, metric, size: propSize }) => {
           </div>
         )}
       </div>
-
-      {/* Level Badge */}
-      <NivelBadge nivel={nivel} />
 
       {/* Name */}
       <h3 className={`${classes.name} font-bold text-center mt-3 text-foreground`}>

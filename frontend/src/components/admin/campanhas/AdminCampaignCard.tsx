@@ -208,28 +208,32 @@ export default function AdminCampaignCard({
           <div className="grid grid-cols-2 gap-3">
             {/* Pontos (R$) */}
             <div className="glass rounded-lg p-3 border border-border/30">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
-                  <GiftIcon className="h-4 w-4 text-success" />
+              <div className="flex items-start gap-2">
+                <div className="w-10 h-10 rounded-lg bg-success/10 flex items-center justify-center flex-shrink-0">
+                  <GiftIcon className="h-5 w-5 text-success" />
                 </div>
-                <p className="text-xs text-muted-foreground">Pontos Máx</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-muted-foreground mb-1">Pontos Máx</p>
+                  <p className="text-sm font-bold text-success">
+                    {campanha.pontosReaisMaximo
+                      ? formatarMoeda(campanha.pontosReaisMaximo)
+                      : formatarMoeda(campanha.pontosReaisPorCartela || 0)}
+                  </p>
+                </div>
               </div>
-              <p className="text-sm font-bold text-success">
-                {campanha.pontosReaisMaximo
-                  ? formatarMoeda(campanha.pontosReaisMaximo)
-                  : formatarMoeda(campanha.pontosReaisPorCartela || 0)}
-              </p>
             </div>
 
             {/* Percentual Gerente */}
             <div className="glass rounded-lg p-3 border border-border/30">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                  <Percent className="w-4 h-4 text-purple-400" />
+              <div className="flex items-start gap-2">
+                <div className="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center flex-shrink-0">
+                  <Percent className="h-5 w-5 text-purple-400" />
                 </div>
-                <p className="text-xs text-muted-foreground">Comissão</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-muted-foreground mb-1">Comissão</p>
+                  <p className="text-sm font-bold text-purple-400">{formatarPercentual(campanha.percentualGerente)}</p>
+                </div>
               </div>
-              <p className="text-sm font-bold text-purple-400">{formatarPercentual(campanha.percentualGerente)}</p>
             </div>
           </div>
 
@@ -272,25 +276,27 @@ export default function AdminCampaignCard({
           <div className="flex items-center gap-2 pt-3 border-t border-border/30">
             <button
               onClick={() => onEdit(campanha)}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 hover:border-blue-500/40 rounded-xl transition-all backdrop-blur-sm"
+              className="flex items-center justify-center gap-1 px-2.5 py-2 text-[10px] sm:text-xs font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 hover:border-blue-500/40 rounded-xl transition-all backdrop-blur-sm whitespace-nowrap flex-shrink-0"
             >
-              <Edit className="w-4 h-4" />
-              Editar
+              <Edit className="w-3 h-3 sm:w-3.5 sm:h-3.5 flex-shrink-0" />
+              <span>Editar</span>
             </button>
             <button
               onClick={() => onView(campanha.id)}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-purple-400 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 hover:border-purple-500/40 rounded-xl transition-all backdrop-blur-sm"
+              className="flex-1 flex items-center justify-center gap-1 px-2 py-2 text-[10px] sm:text-xs font-semibold text-purple-400 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 hover:border-purple-500/40 rounded-xl transition-all backdrop-blur-sm whitespace-nowrap min-w-0"
             >
-              <BarChart3 className="w-4 h-4" />
-              Ver Analytics
+              <BarChart3 className="w-3 h-3 sm:w-3.5 sm:h-3.5 flex-shrink-0" />
+              <span className="truncate hidden sm:inline">Ver Analytics</span>
+              <span className="truncate sm:hidden">Analytics</span>
             </button>
             {onViewHistory && (
               <button
                 onClick={() => onViewHistory(campanha.id, campanha.titulo)}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-orange-400 bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/20 hover:border-orange-500/40 rounded-xl transition-all backdrop-blur-sm"
+                className="flex items-center justify-center gap-1 px-2.5 py-2 text-[10px] sm:text-xs font-semibold text-orange-400 bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/20 hover:border-orange-500/40 rounded-xl transition-all backdrop-blur-sm whitespace-nowrap flex-shrink-0"
                 title="Ver histórico de alterações"
               >
-                <Clock className="w-4 h-4" />
+                <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 flex-shrink-0" />
+                <span className="hidden sm:inline">Histórico</span>
               </button>
             )}
           </div>

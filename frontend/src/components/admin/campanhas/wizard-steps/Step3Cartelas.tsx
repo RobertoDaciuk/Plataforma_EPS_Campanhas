@@ -532,21 +532,38 @@ export default function Step3Cartelas({ state, setState, modoEdicao = false, car
             setModalProdutosAberto(false);
             setRequisitoModalAtivo(null);
           }}
-          onSave={async (produtos, sessionId, totalStaging, maxPontos) => {
+          onSave={async (produtos, sessionId, totalStaging, maxPontos, edicaoGranular) => {
             const { cartelaIndex, requisitoIndex } = requisitoModalAtivo;
             const requisitoAtual = state.cartelas[cartelaIndex].requisitos[requisitoIndex];
 
             // Se for edição e o requisito já tiver ID, salvar no backend imediatamente
             if (modoEdicao && requisitoAtual.id) {
               try {
-                await api.patch(`/campanhas/requisitos/${requisitoAtual.id}/produtos`, {
-                  importSessionId: sessionId,
-                  produtos: sessionId ? undefined : produtos
-                });
-                toast.success('Produtos atualizados no backend!');
-              } catch (error) {
+                // ✅ NOVO: Usar edição granular se disponível, senão usar método antigo
+                if (edicaoGranular && (edicaoGranular.adicionar.length > 0 || edicaoGranular.editar.length > 0 || edicaoGranular.remover.length > 0)) {
+                  await api.patch(`/campanhas/requisitos/${requisitoAtual.id}/produtos`, {
+                    adicionar: edicaoGranular.adicionar,
+                    editar: edicaoGranular.editar,
+                    remover: edicaoGranular.remover,
+                  });
+                  toast.success('Produtos atualizados com edição granular!');
+                } else if (sessionId) {
+                  // Método antigo: staging
+                  await api.patch(`/campanhas/requisitos/${requisitoAtual.id}/produtos`, {
+                    importSessionId: sessionId,
+                  });
+                  toast.success('Produtos atualizados no backend!');
+                } else if (produtos && produtos.length > 0) {
+                  // Método antigo: substituição completa
+                  await api.patch(`/campanhas/requisitos/${requisitoAtual.id}/produtos`, {
+                    produtos,
+                  });
+                  toast.success('Produtos atualizados no backend!');
+                }
+              } catch (error: any) {
                 console.error('Erro ao salvar produtos:', error);
-                toast.error('Erro ao salvar produtos no backend');
+                const errorMessage = error.response?.data?.message || 'Erro ao salvar produtos no backend';
+                toast.error(errorMessage);
                 return; // Não atualizar estado local se falhar
               }
             }
@@ -580,6 +597,7 @@ export default function Step3Cartelas({ state, setState, modoEdicao = false, car
           }}
           produtosAtuais={state.cartelas[requisitoModalAtivo.cartelaIndex].requisitos[requisitoModalAtivo.requisitoIndex].produtos || []}
           currentSessionId={state.cartelas[requisitoModalAtivo.cartelaIndex].requisitos[requisitoModalAtivo.requisitoIndex].importSessionId}
+          requisitoId={state.cartelas[requisitoModalAtivo.cartelaIndex].requisitos[requisitoModalAtivo.requisitoIndex].id} // ✅ NOVO: Passar ID para verificação
           outrosRequisitos={
             // Passar requisitos disponíveis para cópia (array direto ou staging)
             state.cartelas.flatMap((cartela, cIdx) =>

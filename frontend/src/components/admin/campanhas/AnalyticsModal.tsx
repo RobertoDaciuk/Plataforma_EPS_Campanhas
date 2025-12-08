@@ -42,6 +42,10 @@ interface AnalyticsData {
   totalConflito: number;
   taxaConversao: number;
   totalPontosReaisDistribuidos: number;
+  saldoReservado?: number; // Total de pontos bloqueados (vendas validadas aguardando conclusão de cartela)
+  pontosLiberados?: number; // Total de pontos disponíveis (já adicionados ao saldo, não liquidados) + comissão gerente
+  pontosTotaisComEventos?: number; // Total de pontos com eventos (vendedores com multiplicadores, gerente sem) + comissão gerente
+  valorTotalDistribuido?: number; // Total já pago em lotes processados
   rankingVendedores: Array<{
     vendedorId: string;
     nomeVendedor: string;
@@ -125,6 +129,10 @@ export default function AnalyticsModal({
         totalConflito: Number(raw.totalConflito) || 0,
         taxaConversao: Number(raw.taxaConversao) || 0,
         totalPontosReaisDistribuidos: Number(raw.totalPontosReaisDistribuidos) || 0,
+        saldoReservado: Number(raw.saldoReservado) || 0,
+        pontosLiberados: Number(raw.pontosLiberados) || 0,
+        pontosTotaisComEventos: Number(raw.pontosTotaisComEventos) || 0,
+        valorTotalDistribuido: Number(raw.valorTotalDistribuido) || 0,
         rankingVendedores: Array.isArray(raw.rankingVendedores) ? raw.rankingVendedores : [],
         evolucaoTemporal: Array.isArray(raw.evolucaoTemporal) ? raw.evolucaoTemporal : [],
         envios: Array.isArray(raw.envios) ? raw.envios : [],
@@ -194,20 +202,13 @@ export default function AnalyticsModal({
     return matchSearch && matchStatus;
   });
 
-  // Cálculos adicionais
-  const pontosPendentes = (data?.envios ?? [])
-    .filter(e => e.status === 'EM_ANALISE')
-    .reduce((acc, e) => acc + (Number(e.valorPontosReaisRecebido) || 0), 0);
-
-  const pontosLiberados = (data?.envios ?? [])
-    .filter(e => e.status === 'VALIDADO')
-    .reduce((acc, e) => acc + (Number(e.valorPontosReaisRecebido) || 0), 0);
-
-  const pontosComMultiplicador = (data?.envios ?? [])
-    .filter(e => e.status === 'VALIDADO')
-    .reduce((acc, e) => acc + (Number(e.valorFinalComEvento || e.valorPontosReaisRecebido) || 0), 0);
-
-  const bonusPorEventos = pontosComMultiplicador - pontosLiberados;
+  // Usa valores calculados no backend
+  const saldoReservado = data?.saldoReservado ?? 0;
+  const pontosLiberados = data?.pontosLiberados ?? 0;
+  const pontosTotaisComEventos = data?.pontosTotaisComEventos ?? 0;
+  const valorTotalDistribuido = data?.valorTotalDistribuido ?? 0;
+  
+  const bonusPorEventos = pontosTotaisComEventos - pontosLiberados;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
@@ -361,33 +362,33 @@ export default function AnalyticsModal({
                           </div>
                           <div>
                             <p className="text-sm text-muted-foreground">Pontos Liberados</p>
-                            <p className="text-xs text-muted-foreground/70">Pedidos validados</p>
+                            <p className="text-xs text-muted-foreground/70">Pedidos validados liberados para pagamento</p>
                           </div>
                         </div>
                         <p className="text-3xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">
                           {formatarMoeda(pontosLiberados)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {data.totalValidados} pedidos aprovados
+                          Pontos disponíveis para pagamento (incluindo comissão do gerente)
                         </p>
                       </div>
 
-                      {/* Pontos Pendentes */}
+                      {/* Saldo Reservado */}
                       <div className="glass rounded-xl p-6 border border-yellow-500/20 bg-gradient-to-br from-yellow-500/5 to-amber-500/5">
                         <div className="flex items-center gap-3 mb-3">
                           <div className="p-3 bg-gradient-to-br from-yellow-500 to-amber-500 rounded-xl shadow-lg shadow-yellow-500/20">
                             <Clock className="h-6 w-6 text-white" />
                           </div>
                           <div>
-                            <p className="text-sm text-muted-foreground">Pontos Pendentes</p>
-                            <p className="text-xs text-muted-foreground/70">Aguardando análise</p>
+                            <p className="text-sm text-muted-foreground">Saldo Reservado</p>
+                            <p className="text-xs text-muted-foreground/70">Pontos bloqueados para pagamento</p>
                           </div>
                         </div>
                         <p className="text-3xl font-bold bg-gradient-to-r from-yellow-400 to-amber-400 bg-clip-text text-transparent">
-                          {formatarMoeda(pontosPendentes)}
+                          {formatarMoeda(saldoReservado)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {data.totalEmAnalise} pedidos em análise
+                          Total de pontos de todos os vendedores aguardando conclusão de cartela
                         </p>
                       </div>
 
@@ -403,10 +404,10 @@ export default function AnalyticsModal({
                           </div>
                         </div>
                         <p className="text-3xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-                          {formatarMoeda(pontosComMultiplicador)}
+                          {formatarMoeda(pontosTotaisComEventos)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Bônus: {formatarMoeda(bonusPorEventos)} (eventos especiais)
+                          Vendedores com multiplicadores + comissão gerente (sem multiplicadores)
                         </p>
                       </div>
 
@@ -417,15 +418,15 @@ export default function AnalyticsModal({
                             <DollarSign className="h-6 w-6 text-white" />
                           </div>
                           <div>
-                            <p className="text-sm text-muted-foreground">Valor Total Distribuído</p>
-                            <p className="text-xs text-muted-foreground/70">Soma de todos os pedidos validados</p>
+                            <p className="text-sm text-muted-foreground">Valor Total Pago</p>
+                            <p className="text-xs text-muted-foreground/70">Soma de todos os pedidos validados e pagos</p>
                           </div>
                         </div>
                         <p className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
-                          {formatarMoeda(data.totalPontosReaisDistribuidos)}
+                          {formatarMoeda(valorTotalDistribuido)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Média por pedido: {formatarMoeda(data.totalValidados > 0 ? data.totalPontosReaisDistribuidos / data.totalValidados : 0)}
+                          Total já pago em lotes processados
                         </p>
                       </div>
                     </div>
@@ -457,7 +458,7 @@ export default function AnalyticsModal({
                             <th className="text-center p-4 text-sm font-semibold text-muted-foreground">Envios</th>
                             <th className="text-center p-4 text-sm font-semibold text-muted-foreground">Validados</th>
                             <th className="text-center p-4 text-sm font-semibold text-muted-foreground">Rejeitados</th>
-                            <th className="text-center p-4 text-sm font-semibold text-muted-foreground">Pontos Ganhos</th>
+                            <th className="text-center p-4 text-sm font-semibold text-muted-foreground">Ganho Total</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -601,7 +602,6 @@ export default function AnalyticsModal({
                             <th className="text-center p-3 font-semibold text-muted-foreground">Cartela</th>
                             <th className="text-center p-3 font-semibold text-muted-foreground">Pontos</th>
                             <th className="text-left p-3 font-semibold text-muted-foreground">Observações</th>
-                            <th className="text-center p-3 font-semibold text-muted-foreground">Ações</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -686,6 +686,12 @@ export default function AnalyticsModal({
                                   </div>
                                 ) : (
                                   <div className="space-y-1.5">
+                                    {/* Mensagem para pontos pendentes */}
+                                    {envio.status === 'VALIDADO' && envio.pontosAdicionadosAoSaldo === false && (
+                                      <div className="text-xs">
+                                        <span className="font-semibold text-yellow-600 dark:text-yellow-400">⏳ Pontos pendentes, aguardando conclusão de cartela</span>
+                                      </div>
+                                    )}
                                     {envio.motivoRejeicaoVendedor && (
                                       <div className="text-xs">
                                         <span className="font-semibold text-blue-600 dark:text-blue-400">👤 Vendedor:</span>
@@ -698,39 +704,10 @@ export default function AnalyticsModal({
                                         <p className="mt-0.5 font-mono text-[10px] text-foreground/70 glass p-1.5 rounded">{envio.motivoRejeicao}</p>
                                       </div>
                                     )}
-                                    {!envio.motivoRejeicaoVendedor && !envio.motivoRejeicao && (
+                                    {!envio.motivoRejeicaoVendedor && !envio.motivoRejeicao && !(envio.status === 'VALIDADO' && envio.pontosAdicionadosAoSaldo === false) && (
                                       <span className="block">{envio.infoConflito || '-'}</span>
                                     )}
                                   </div>
-                                )}
-                              </td>
-                              <td className="p-3">
-                                {envio.status === 'EM_ANALISE' && rejeitandoEnvioId !== envio.id && (
-                                  <div className="flex gap-2 justify-center">
-                                    <button
-                                      onClick={() => handleAprovarEnvio(envio.id)}
-                                      disabled={processandoEnvioId === envio.id}
-                                      className="p-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-lg hover:shadow-lg hover:shadow-green-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                      title="Aprovar envio"
-                                    >
-                                      {processandoEnvioId === envio.id ? (
-                                        <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                      ) : (
-                                        <Check className="h-4 w-4" />
-                                      )}
-                                    </button>
-                                    <button
-                                      onClick={() => setRejeitandoEnvioId(envio.id)}
-                                      disabled={processandoEnvioId === envio.id}
-                                      className="p-2 bg-gradient-to-r from-red-500 to-rose-500 text-white rounded-lg hover:shadow-lg hover:shadow-red-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                      title="Rejeitar envio"
-                                    >
-                                      <Ban className="h-4 w-4" />
-                                    </button>
-                                  </div>
-                                )}
-                                {envio.status !== 'EM_ANALISE' && (
-                                  <span className="text-xs text-muted-foreground">-</span>
                                 )}
                               </td>
                             </motion.tr>

@@ -234,7 +234,7 @@ export default function ImportarOticasModal({
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm" />
         </Transition.Child>
 
         {/* Container do Modal */}
@@ -249,14 +249,14 @@ export default function ImportarOticasModal({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-4xl transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all">
+              <Dialog.Panel className="w-full max-w-4xl transform overflow-hidden rounded-2xl bg-card border-2 border-border/50 shadow-2xl backdrop-blur-xl transition-all">
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-200 bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5">
+                <div className="flex items-center justify-between border-b border-border/50 bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5 px-6 py-5">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-full bg-white/20 p-2">
-                      <FileSpreadsheet className="h-6 w-6 text-white" />
+                    <div className="rounded-xl bg-primary/20 p-2.5 backdrop-blur-sm">
+                      <FileSpreadsheet className="h-6 w-6 text-primary" />
                     </div>
-                    <Dialog.Title className="text-xl font-bold text-white">
+                    <Dialog.Title className="text-xl font-bold text-foreground">
                       Importar Óticas
                     </Dialog.Title>
                   </div>
@@ -264,7 +264,7 @@ export default function ImportarOticasModal({
                     type="button"
                     onClick={handleFechar}
                     disabled={isProcessing}
-                    className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white disabled:opacity-50"
+                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -275,7 +275,7 @@ export default function ImportarOticasModal({
                   {/* Etapa: Upload */}
                   {etapa === 'upload' && (
                     <div>
-                      <p className="text-sm text-gray-600 mb-6">
+                      <p className="text-sm text-muted-foreground mb-6">
                         Faça o upload de uma planilha Excel (.xlsx, .xls) ou CSV contendo as informações das óticas que deseja importar.
                       </p>
                       <UploadPlanilha onPlanilhaCarregada={handlePlanilhaCarregada} />
@@ -286,10 +286,10 @@ export default function ImportarOticasModal({
                   {etapa === 'mapeamento' && (
                     <div>
                       <div className="mb-6">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                        <h3 className="text-lg font-semibold text-foreground mb-2">
                           Mapeamento de Colunas
                         </h3>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-muted-foreground">
                           Relacione as colunas da sua planilha com os campos do sistema. {linhas.length} linhas encontradas.
                         </p>
                       </div>
@@ -297,13 +297,13 @@ export default function ImportarOticasModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                         {camposMapeamento.map((campo) => (
                           <div key={campo.key}>
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">
-                              {campo.label} {campo.obrigatorio && <span className="text-red-500">*</span>}
+                            <label className="block text-sm font-semibold text-foreground mb-2">
+                              {campo.label} {campo.obrigatorio && <span className="text-destructive">*</span>}
                             </label>
                             <select
                               value={mapeamento[campo.key as keyof MapeamentoCampos] || ''}
                               onChange={(e) => setMapeamento({ ...mapeamento, [campo.key]: e.target.value })}
-                              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
                             >
                               <option value="">Não mapear</option>
                               {cabecalhos
@@ -320,17 +320,17 @@ export default function ImportarOticasModal({
                       </div>
 
                       {/* Preview */}
-                      <div className="bg-gray-50 rounded-lg p-4 mb-6">
-                        <h4 className="text-sm font-semibold text-gray-900 mb-3">Preview (primeira linha)</h4>
+                      <div className="glass rounded-lg p-4 mb-6 border border-border/50">
+                        <h4 className="text-sm font-semibold text-foreground mb-3">Preview (primeira linha)</h4>
                         <div className="space-y-2">
                           {linhas[0] && Object.entries(mapeamento).map(([key, coluna]) => {
                             if (!coluna) return null;
                             return (
                               <div key={key} className="flex items-center gap-2 text-sm">
-                                <span className="font-medium text-gray-700 min-w-[120px]">
+                                <span className="font-medium text-foreground min-w-[120px]">
                                   {camposMapeamento.find(c => c.key === key)?.label}:
                                 </span>
-                                <span className="text-gray-900 font-mono bg-white px-2 py-1 rounded">
+                                <span className="text-foreground font-mono bg-background/60 dark:bg-background/40 px-2 py-1 rounded border border-border/50">
                                   {linhas[0][coluna] || '(vazio)'}
                                 </span>
                               </div>
@@ -343,7 +343,7 @@ export default function ImportarOticasModal({
                         <button
                           type="button"
                           onClick={() => setEtapa('upload')}
-                          className="px-5 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                          className="px-5 py-2.5 rounded-lg border-2 border-border text-sm font-semibold text-foreground hover:bg-accent transition-colors"
                         >
                           Voltar
                         </button>
@@ -351,7 +351,7 @@ export default function ImportarOticasModal({
                           type="button"
                           onClick={handleImportar}
                           disabled={!mapeamento.nome || !mapeamento.cnpj}
-                          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-primary to-primary-light text-primary-foreground text-sm font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
                           <Upload className="h-4 w-4" />
                           Importar {linhas.length} Óticas
@@ -363,11 +363,11 @@ export default function ImportarOticasModal({
                   {/* Etapa: Processando */}
                   {etapa === 'processando' && (
                     <div className="flex flex-col items-center justify-center py-12">
-                      <Loader2 className="h-16 w-16 text-blue-600 animate-spin mb-4" />
-                      <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      <Loader2 className="h-16 w-16 text-primary animate-spin mb-4" />
+                      <h3 className="text-lg font-semibold text-foreground mb-2">
                         Importando óticas...
                       </h3>
-                      <p className="text-sm text-gray-600">
+                      <p className="text-sm text-muted-foreground">
                         Por favor, aguarde enquanto processamos os dados
                       </p>
                     </div>
@@ -379,21 +379,21 @@ export default function ImportarOticasModal({
                       <div className="text-center mb-6">
                         {resultado.erros === 0 ? (
                           <>
-                            <CheckCircle className="h-16 w-16 text-green-500 mx-auto mb-4" />
-                            <h3 className="text-xl font-bold text-gray-900 mb-2">
+                            <CheckCircle className="h-16 w-16 text-success mx-auto mb-4" />
+                            <h3 className="text-xl font-bold text-foreground mb-2">
                               Importação Concluída!
                             </h3>
-                            <p className="text-gray-600">
+                            <p className="text-muted-foreground">
                               {resultado.sucesso} óticas importadas com sucesso
                             </p>
                           </>
                         ) : (
                           <>
-                            <AlertCircle className="h-16 w-16 text-amber-500 mx-auto mb-4" />
-                            <h3 className="text-xl font-bold text-gray-900 mb-2">
+                            <AlertCircle className="h-16 w-16 text-warning mx-auto mb-4" />
+                            <h3 className="text-xl font-bold text-foreground mb-2">
                               Importação Parcial
                             </h3>
-                            <p className="text-gray-600">
+                            <p className="text-muted-foreground">
                               {resultado.sucesso} óticas importadas, {resultado.erros} com erros
                             </p>
                           </>
@@ -402,11 +402,11 @@ export default function ImportarOticasModal({
 
                       {/* Detalhes de erros */}
                       {resultado.erros > 0 && (
-                        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 max-h-64 overflow-y-auto">
-                          <h4 className="text-sm font-semibold text-red-900 mb-3">Erros Encontrados:</h4>
+                        <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 mb-6 max-h-64 overflow-y-auto">
+                          <h4 className="text-sm font-semibold text-destructive mb-3">Erros Encontrados:</h4>
                           <div className="space-y-2">
                             {resultado.detalhes.filter(d => !d.sucesso).map((detalhe, index) => (
-                              <div key={index} className="text-sm text-red-800">
+                              <div key={index} className="text-sm text-destructive">
                                 <span className="font-medium">Linha {detalhe.linha}:</span> {detalhe.erro}
                               </div>
                             ))}
@@ -418,7 +418,7 @@ export default function ImportarOticasModal({
                         <button
                           type="button"
                           onClick={handleConcluir}
-                          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/30 transition-all"
+                          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-primary to-primary-light text-primary-foreground text-sm font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all"
                         >
                           Concluir
                         </button>

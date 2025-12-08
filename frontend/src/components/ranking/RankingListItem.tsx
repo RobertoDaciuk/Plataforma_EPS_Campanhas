@@ -2,7 +2,7 @@
 import React from 'react'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
-import { Crown, Trophy, Award, Sparkles, TrendingUp, Star } from 'lucide-react'
+import { TrendingUp, Star } from 'lucide-react'
 
 export interface RankingUser {
   id: string
@@ -22,55 +22,13 @@ interface Props {
   isCurrentUser?: boolean
 }
 
-/**
- * Badge de Nível - Compacto e Elegante
- */
-const NivelBadge: React.FC<{ nivel?: string }> = ({ nivel }) => {
-  if (!nivel) return null
-
-  const config: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
-    DIAMANTE: {
-      bg: 'bg-gradient-to-r from-cyan-500/15 to-blue-500/15 border-cyan-400/40',
-      text: 'text-cyan-400',
-      icon: <Sparkles className="w-3 h-3" />,
-    },
-    OURO: {
-      bg: 'bg-gradient-to-r from-yellow-500/15 to-amber-500/15 border-yellow-400/40',
-      text: 'text-yellow-400',
-      icon: <Crown className="w-3 h-3" />,
-    },
-    PRATA: {
-      bg: 'bg-gradient-to-r from-slate-400/15 to-gray-400/15 border-slate-400/40',
-      text: 'text-slate-300',
-      icon: <Trophy className="w-3 h-3" />,
-    },
-    BRONZE: {
-      bg: 'bg-gradient-to-r from-orange-500/15 to-amber-700/15 border-orange-400/40',
-      text: 'text-orange-400',
-      icon: <Award className="w-3 h-3" />,
-    },
-  }
-
-  const style = config[nivel] || config.BRONZE
-
-  return (
-    <div className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${style.bg} ${style.text} backdrop-blur-sm`}>
-      {style.icon}
-      <span>{nivel}</span>
-    </div>
-  )
-}
-
 const RankingListItem: React.FC<Props> = ({ user, metric, isCurrentUser = false }) => {
-  const { posicao, nome, avatarUrl, nivel, optica } = user
+  const { posicao, nome, avatarUrl, optica } = user
 
-  // Métrica única: pontos (valor em reais)
-  const valor = user.rankingPontosReais ?? 0;
-  const valorFormatado = valor.toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const labelMetrica = 'Pontos (R$)';
+  // Pontos como valor inteiro
+  const valor = Math.round(user.rankingPontosReais ?? 0);
+  const valorFormatado = valor.toLocaleString('pt-BR');
+  const labelMetrica = 'Pontos';
 
   return (
     <motion.div
@@ -171,11 +129,8 @@ const RankingListItem: React.FC<Props> = ({ user, metric, isCurrentUser = false 
         )}
       </div>
 
-      {/* Right Section: Level + Points */}
+      {/* Right Section: Points */}
       <div className="flex items-center gap-4">
-        {/* Level Badge */}
-        {nivel && <NivelBadge nivel={nivel} />}
-
         {/* Valor da Métrica */}
         <div className="flex items-center gap-2 min-w-[120px]">
             <Star className={`h-5 w-5 text-green-400`} />

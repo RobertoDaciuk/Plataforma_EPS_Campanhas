@@ -154,4 +154,30 @@ export class DashboardController {
 
     return this.dashboardService.getDashboardGerenteCompleto(usuario.id);
   }
+
+  /**
+   * GET /dashboard/admin/completo
+   *
+   * Endpoint enriquecido para o dashboard do admin.
+   * Retorna dados completos para gestão estratégica completa:
+   * - KPIs consolidados (usuários, vendas, campanhas, financeiro)
+   * - Estatísticas de validação (taxa, motivos de rejeição)
+   * - Métricas financeiras (pagos, pendentes, saldos)
+   * - Evolução temporal (vendas, validações)
+   * - Top campanhas por performance
+   * - Atividades recentes (validações, usuários, campanhas)
+   * - Distribuições (usuários por papel, vendas por status)
+   *
+   * @returns Objeto completo com todos os dados do dashboard admin
+   */
+  @UseGuards(JwtAuthGuard, PapeisGuard)
+  @Papeis(PapelUsuario.ADMIN)
+  @Get('admin/completo')
+  async getDashboardAdminCompleto() {
+    if (process.env.NODE_ENV === 'development') {
+      this.logger.log('Buscando dashboard completo para admin');
+    }
+
+    return this.dashboardService.getDashboardAdminCompleto();
+  }
 }

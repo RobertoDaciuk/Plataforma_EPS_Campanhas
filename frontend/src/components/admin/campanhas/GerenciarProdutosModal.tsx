@@ -2,15 +2,33 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Upload, FileSpreadsheet, Copy, Search, Check, Loader2 } from 'lucide-react';
+import { X, Upload, FileSpreadsheet, Copy, Search, Check, Loader2, Lock, AlertCircle, Plus, Edit2, Trash2, Save } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import toast from 'react-hot-toast';
 import api from '@/lib/axios';
 
+interface ProdutoStatus {
+  codigoRef: string;
+  foiUsado: boolean;
+  countVendasValidadas: number;
+  podeEditar: boolean;
+  podeRemover: boolean;
+}
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (produtos: Array<{ codigoRef: string; pontosReais: number }>, sessionId?: string, totalStaging?: number, maxPontos?: number) => void;
+  onSave: (
+    produtos: Array<{ codigoRef: string; pontosReais: number }>,
+    sessionId?: string,
+    totalStaging?: number,
+    maxPontos?: number,
+    edicaoGranular?: {
+      adicionar: Array<{ codigoRef: string; pontosReais: number }>;
+      editar: Array<{ codigoRef: string; pontosReais: number }>;
+      remover: string[];
+    }
+  ) => void;
   produtosAtuais: Array<{ codigoRef: string; pontosReais: number }>;
   currentSessionId?: string;
   outrosRequisitos?: Array<{
@@ -22,6 +40,7 @@ interface Props {
   }>;
   cartelaNumero: number;
   requisitoOrdem: number;
+  requisitoId?: string; // ✅ NOVO: ID do requisito para verificação de produtos usados (modo edição)
 }
 
 export default function GerenciarProdutosModal({
@@ -33,6 +52,7 @@ export default function GerenciarProdutosModal({
   outrosRequisitos = [],
   cartelaNumero,
   requisitoOrdem,
+  requisitoId, // ✅ NOVO
 }: Props) {
   // Estados
   const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload');
@@ -47,30 +67,67 @@ export default function GerenciarProdutosModal({
   const [mappedValueColumn, setMappedValueColumn] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // ✅ NOVO: Estado para status dos produtos (usados em validações)
+  const [produtosStatus, setProdutosStatus] = useState<Map<string, ProdutoStatus>>(new Map());
+  const [isVerificandoProdutos, setIsVerificandoProdutos] = useState(false);
+  
+  // ✅ NOVO: Estados para edição inline de produtos
+  const [produtoEditando, setProdutoEditando] = useState<string | null>(null);
+  const [novoProduto, setNovoProduto] = useState<{ codigoRef: string; pontosReais: number } | null>(null);
+  const [produtosRemovidos, setProdutosRemovidos] = useState<Set<string>>(new Set());
 
   // Estados para paginação
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
+
+  // ✅ NOVO: Verificar produtos usados (modo edição)
+  const verificarProdutosUsados = useCallback(async (codigosRef: string[]) => {
+    if (!requisitoId || codigosRef.length === 0) return;
+
+    setIsVerificandoProdutos(true);
+    try {
+      const response = await api.post(`/campanhas/requisitos/${requisitoId}/produtos/verificar`, {
+        codigosRef,
+      });
+
+      const statusMap = new Map<string, ProdutoStatus>();
+      response.data.produtos.forEach((produto: ProdutoStatus) => {
+        statusMap.set(produto.codigoRef, produto);
+      });
+      setProdutosStatus(statusMap);
+    } catch (error) {
+      console.error('Erro ao verificar produtos usados:', error);
+      // Não bloquear o modal se a verificação falhar
+    } finally {
+      setIsVerificandoProdutos(false);
+    }
+  }, [requisitoId]);
 
   // Ao abrir o modal, verificar se já existem produtos
   useEffect(() => {
     if (isOpen) {
       if (produtosAtuais.length > 0) {
         // Exibir produtos existentes diretamente no preview
-        setPreviewProdutos(produtosAtuais.map(p => ({
+        const produtosPreview = produtosAtuais.map(p => ({
           codigoRef: p.codigoRef,
           pontos: p.pontosReais,
-        })));
+        }));
+        setPreviewProdutos(produtosPreview);
         setTotalProdutos(produtosAtuais.length);
         setStep('preview');
         setSearchTerm('');
+        
+        // ✅ NOVO: Verificar produtos usados se for modo edição
+        if (requisitoId) {
+          verificarProdutosUsados(produtosAtuais.map(p => p.codigoRef));
+        }
       } else if (currentSessionId) {
         // Carregar produtos da sessão de staging
         setSessionId(currentSessionId);
         setStep('preview');
         setSearchTerm('');
-        // Disparar busca inicial
-        handleSearch('', currentSessionId);
+        // Busca inicial será feita pelo useEffect de debounce abaixo
       } else {
         // Resetar ao estado inicial
         setStep('upload');
@@ -79,9 +136,10 @@ export default function GerenciarProdutosModal({
         setSearchTerm('');
         setFileId('');
         setSessionId('');
+        setProdutosStatus(new Map());
       }
     }
-  }, [isOpen, produtosAtuais, currentSessionId]);
+  }, [isOpen, produtosAtuais, currentSessionId, requisitoId, verificarProdutosUsados]);
 
   // Dropzone para upload
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
@@ -226,24 +284,126 @@ export default function GerenciarProdutosModal({
     }
   };
 
-  // Salvar
+  // ✅ NOVO: Funções para gerenciar produtos individualmente
+  const handleAdicionarProduto = () => {
+    setNovoProduto({ codigoRef: '', pontosReais: 0 });
+  };
+
+  const handleSalvarNovoProduto = () => {
+    if (!novoProduto || !novoProduto.codigoRef.trim()) {
+      toast.error('Preencha o código do produto');
+      return;
+    }
+    if (novoProduto.pontosReais <= 0) {
+      toast.error('O valor em pontos deve ser maior que zero');
+      return;
+    }
+
+    // Verificar se já existe
+    const jaExiste = previewProdutos.some(p => p.codigoRef.toUpperCase() === novoProduto.codigoRef.trim().toUpperCase());
+    if (jaExiste) {
+      toast.error('Este código de produto já existe na lista');
+      return;
+    }
+
+    setPreviewProdutos([...previewProdutos, {
+      codigoRef: novoProduto.codigoRef.trim().toUpperCase(),
+      pontos: novoProduto.pontosReais,
+      pontosReais: novoProduto.pontosReais,
+    }]);
+    setTotalProdutos(previewProdutos.length + 1);
+    setNovoProduto(null);
+    toast.success('Produto adicionado!');
+  };
+
+  const handleIniciarEdicao = (codigoRef: string) => {
+    const produto = previewProdutos.find(p => p.codigoRef === codigoRef);
+    if (produto) {
+      setProdutoEditando(codigoRef);
+    }
+  };
+
+  const handleSalvarEdicao = (codigoRef: string, novoValor: number) => {
+    if (novoValor <= 0) {
+      toast.error('O valor em pontos deve ser maior que zero');
+      return;
+    }
+
+    setPreviewProdutos(previewProdutos.map(p => 
+      p.codigoRef === codigoRef 
+        ? { ...p, pontos: novoValor, pontosReais: novoValor }
+        : p
+    ));
+    setProdutoEditando(null);
+    toast.success('Produto atualizado!');
+  };
+
+  const handleRemoverProduto = (codigoRef: string) => {
+    const status = produtosStatus.get(codigoRef);
+    if (status?.foiUsado) {
+      toast.error(`Não é possível remover este produto pois foi usado em ${status.countVendasValidadas} validação(ões)`);
+      return;
+    }
+
+    if (confirm(`Deseja realmente remover o produto ${codigoRef}?`)) {
+      setPreviewProdutos(previewProdutos.filter(p => p.codigoRef !== codigoRef));
+      setProdutosRemovidos(new Set([...produtosRemovidos, codigoRef]));
+      setTotalProdutos(previewProdutos.length - 1);
+      toast.success('Produto removido!');
+    }
+  };
+
+  // ✅ NOVO: Salvar com edição granular (modo edição) ou substituição completa (modo criação)
   const handleSalvar = () => {
+    // Filtrar produtos removidos
+    const produtosFinais = previewProdutos.filter(p => !produtosRemovidos.has(p.codigoRef));
+    
     // Calcular maxPontos
     let maxPontos = 0;
-    if (previewProdutos.length > 0) {
-      maxPontos = Math.max(...previewProdutos.map(p => Number(p.pontos || p.pontosReais || 0)));
+    if (produtosFinais.length > 0) {
+      maxPontos = Math.max(...produtosFinais.map(p => Number(p.pontos || p.pontosReais || 0)));
     }
 
     if (sessionId) {
       // Salvar com sessionId (backend vai fazer INSERT SELECT)
       // Passar totalProdutos para atualizar a UI do card de resumo
       onSave([], sessionId, totalProdutos, maxPontos);
-    } else if (previewProdutos.length > 0) {
-      // Salvar com array direto (produtos existentes ou copiados)
-      onSave(previewProdutos.map(p => ({
-        codigoRef: p.codigoRef,
-        pontosReais: Number(p.pontos || p.pontosReais),
-      })), undefined, previewProdutos.length, maxPontos);
+    } else if (produtosFinais.length > 0 || produtosRemovidos.size > 0) {
+      // ✅ NOVO: Se for modo edição e tiver requisitoId, calcular adicionar/editar/remover
+      if (requisitoId && produtosAtuais.length > 0) {
+        const produtosNovos = produtosFinais.map(p => ({
+          codigoRef: p.codigoRef,
+          pontosReais: Number(p.pontos || p.pontosReais),
+        }));
+
+        const codigosAtuais = new Set(produtosAtuais.map(p => p.codigoRef));
+        const codigosNovos = new Set(produtosNovos.map(p => p.codigoRef));
+
+        // Calcular diferenças
+        const adicionar = produtosNovos.filter(p => !codigosAtuais.has(p.codigoRef));
+        const remover = [
+          ...produtosAtuais.filter(p => !codigosNovos.has(p.codigoRef)).map(p => p.codigoRef),
+          ...Array.from(produtosRemovidos),
+        ];
+        const editar = produtosNovos.filter(p => {
+          if (!codigosAtuais.has(p.codigoRef)) return false; // Já está em adicionar
+          const produtoAtual = produtosAtuais.find(pa => pa.codigoRef === p.codigoRef);
+          return produtoAtual && produtoAtual.pontosReais !== p.pontosReais;
+        });
+
+        // Passar informações de edição granular para o onSave
+        onSave(produtosNovos, undefined, produtosFinais.length, maxPontos, {
+          adicionar,
+          editar,
+          remover: Array.from(new Set(remover)), // Remover duplicatas
+        });
+      } else {
+        // Modo criação: substituição completa
+        onSave(produtosFinais.map(p => ({
+          codigoRef: p.codigoRef,
+          pontosReais: Number(p.pontos || p.pontosReais),
+        })), undefined, produtosFinais.length, maxPontos);
+      }
     }
     onClose();
   };
@@ -405,6 +565,16 @@ export default function GerenciarProdutosModal({
                     {totalProdutos.toLocaleString()} produtos encontrados
                   </h4>
                   <div className="flex items-center gap-2">
+                    {/* ✅ NOVO: Botão Adicionar Produto */}
+                    {!sessionId && (
+                      <button
+                        onClick={handleAdicionarProduto}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Adicionar
+                      </button>
+                    )}
                     <Search className="w-4 h-4 text-gray-400" />
                     <input
                       type="text"
@@ -415,6 +585,52 @@ export default function GerenciarProdutosModal({
                     />
                   </div>
                 </div>
+
+                {/* ✅ NOVO: Formulário para adicionar novo produto */}
+                {novoProduto && (
+                  <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-medium mb-1">Código do Produto</label>
+                        <input
+                          type="text"
+                          value={novoProduto.codigoRef}
+                          onChange={(e) => setNovoProduto({ ...novoProduto, codigoRef: e.target.value })}
+                          placeholder="Ex: LENTE-001"
+                          className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+                          autoFocus
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1">Pontos (R$)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={novoProduto.pontosReais}
+                          onChange={(e) => setNovoProduto({ ...novoProduto, pontosReais: Number(e.target.value) })}
+                          placeholder="0.00"
+                          className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mt-3">
+                      <button
+                        onClick={handleSalvarNovoProduto}
+                        className="px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-1"
+                      >
+                        <Save className="w-3 h-3" />
+                        Salvar
+                      </button>
+                      <button
+                        onClick={() => setNovoProduto(null)}
+                        className="px-3 py-1.5 text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Tabela de preview */}
                 <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
@@ -427,33 +643,150 @@ export default function GerenciarProdutosModal({
                         <th className="px-4 py-3 text-right text-sm font-medium text-gray-600 dark:text-gray-300">
                           Pontos (R$)
                         </th>
+                        {requisitoId && produtosStatus.size > 0 && (
+                          <th className="px-4 py-3 text-center text-sm font-medium text-gray-600 dark:text-gray-300">
+                            Status
+                          </th>
+                        )}
+                        {!sessionId && (
+                          <th className="px-4 py-3 text-center text-sm font-medium text-gray-600 dark:text-gray-300">
+                            Ações
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700 max-h-64 overflow-y-auto">
-                      {isSearching ? (
+                      {isSearching || isVerificandoProdutos ? (
                         <tr>
-                          <td colSpan={2} className="px-4 py-8 text-center">
+                          <td colSpan={requisitoId && produtosStatus.size > 0 ? (sessionId ? 2 : 4) : (sessionId ? 2 : 3)} className="px-4 py-8 text-center">
                             <Loader2 className="w-6 h-6 mx-auto text-blue-500 animate-spin" />
-                            <p className="text-sm text-gray-500 mt-2">Buscando produtos...</p>
+                            <p className="text-sm text-gray-500 mt-2">
+                              {isVerificandoProdutos ? 'Verificando produtos usados...' : 'Buscando produtos...'}
+                            </p>
                           </td>
                         </tr>
-                      ) : previewProdutos.length === 0 ? (
+                      ) : previewProdutos.length === 0 && !novoProduto ? (
                         <tr>
-                          <td colSpan={2} className="px-4 py-8 text-center text-gray-500">
+                          <td colSpan={requisitoId && produtosStatus.size > 0 ? (sessionId ? 2 : 4) : (sessionId ? 2 : 3)} className="px-4 py-8 text-center text-gray-500">
                             {searchTerm ? 'Nenhum produto encontrado com esse código' : 'Nenhum produto disponível'}
                           </td>
                         </tr>
                       ) : (
-                        previewProdutos.map((produto, idx) => (
-                          <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                            <td className="px-4 py-3 text-sm font-mono">
-                              {produto.codigoRef}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-right">
-                              R$ {Number(produto.pontos || produto.pontosReais || 0).toFixed(2)}
-                            </td>
-                          </tr>
-                        ))
+                        previewProdutos
+                          .filter(p => !produtosRemovidos.has(p.codigoRef))
+                          .map((produto, idx) => {
+                            const status = produtosStatus.get(produto.codigoRef);
+                            const foiUsado = status?.foiUsado || false;
+                            const podeEditar = status ? status.podeEditar : true;
+                            const estaEditando = produtoEditando === produto.codigoRef;
+                            
+                            return (
+                              <tr 
+                                key={idx} 
+                                className={`hover:bg-gray-50 dark:hover:bg-gray-800/50 ${
+                                  foiUsado ? 'bg-amber-50/50 dark:bg-amber-900/10' : ''
+                                } ${produtosRemovidos.has(produto.codigoRef) ? 'opacity-50 line-through' : ''}`}
+                              >
+                                <td className="px-4 py-3 text-sm font-mono flex items-center gap-2">
+                                  {produto.codigoRef}
+                                  {foiUsado && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">
+                                      <Lock className="w-3 h-3" />
+                                      Usado ({status?.countVendasValidadas || 0})
+                                    </span>
+                                  )}
+                                </td>
+                                <td className={`px-4 py-3 text-sm ${estaEditando ? '' : 'text-right'} ${
+                                  !podeEditar ? 'opacity-50' : ''
+                                }`}>
+                                  {estaEditando ? (
+                                    <div className="flex items-center gap-2 justify-end">
+                                      <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        defaultValue={Number(produto.pontos || produto.pontosReais || 0)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            const novoValor = Number((e.target as HTMLInputElement).value);
+                                            handleSalvarEdicao(produto.codigoRef, novoValor);
+                                          } else if (e.key === 'Escape') {
+                                            setProdutoEditando(null);
+                                          }
+                                        }}
+                                        className="w-24 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800"
+                                        autoFocus
+                                        id={`edit-${produto.codigoRef}`}
+                                      />
+                                      <button
+                                        onClick={() => {
+                                          const input = document.getElementById(`edit-${produto.codigoRef}`) as HTMLInputElement;
+                                          if (input) {
+                                            handleSalvarEdicao(produto.codigoRef, Number(input.value));
+                                          }
+                                        }}
+                                        className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded transition-colors"
+                                        title="Salvar"
+                                      >
+                                        <Save className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        onClick={() => setProdutoEditando(null)}
+                                        className="p-1.5 text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 rounded transition-colors"
+                                        title="Cancelar"
+                                      >
+                                        <X className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    `R$ ${Number(produto.pontos || produto.pontosReais || 0).toFixed(2)}`
+                                  )}
+                                </td>
+                                {requisitoId && produtosStatus.size > 0 && (
+                                  <td className="px-4 py-3 text-center">
+                                    {foiUsado ? (
+                                      <div className="flex items-center justify-center gap-1 text-amber-600 dark:text-amber-400">
+                                        <AlertCircle className="w-4 h-4" />
+                                        <span className="text-xs">Bloqueado</span>
+                                      </div>
+                                    ) : (
+                                      <div className="flex items-center justify-center gap-1 text-green-600 dark:text-green-400">
+                                        <Check className="w-4 h-4" />
+                                        <span className="text-xs">Editável</span>
+                                      </div>
+                                    )}
+                                  </td>
+                                )}
+                                {!sessionId && (
+                                  <td className="px-4 py-3 text-center">
+                                    <div className="flex items-center justify-center gap-2">
+                                      {!foiUsado && !estaEditando && (
+                                        <>
+                                          <button
+                                            onClick={() => handleIniciarEdicao(produto.codigoRef)}
+                                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded transition-colors"
+                                            title="Editar valor"
+                                          >
+                                            <Edit2 className="w-4 h-4" />
+                                          </button>
+                                          <button
+                                            onClick={() => handleRemoverProduto(produto.codigoRef)}
+                                            className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                                            title="Remover produto"
+                                          >
+                                            <Trash2 className="w-4 h-4" />
+                                          </button>
+                                        </>
+                                      )}
+                                      {foiUsado && (
+                                        <span className="text-xs text-gray-400 italic">Bloqueado</span>
+                                      )}
+                                    </div>
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })
                       )}
                     </tbody>
                   </table>

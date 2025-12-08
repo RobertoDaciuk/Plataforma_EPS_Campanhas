@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { Campanha } from '@/app/(dashboard)/admin/campanhas/page';
+import { formatarDataBR } from '@/lib/timezone';
 
 interface CampaignAdminCardProps {
   campanha: Campanha;
@@ -213,7 +214,7 @@ export default function CampaignAdminCard({
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Calendar className="h-4 w-4" />
             <span>
-              {dataInicio.toLocaleDateString('pt-BR')} - {dataFim.toLocaleDateString('pt-BR')}
+              {formatarDataBR(campanha.dataInicio)} - {formatarDataBR(campanha.dataFim)}
             </span>
           </div>
 

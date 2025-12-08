@@ -95,6 +95,12 @@ model Usuario {
   /// Saldo reservado em lotes de pagamento PENDENTES (congelado até processamento ou cancelamento)
   /// Usado para prevenir dupla reserva e garantir consistência em lotes simultâneos
   saldoReservado          Decimal               @default(0) @db.Decimal(10, 2)
+  /// Saldo reservado expirado (pontos de cartelas incompletas de campanhas encerradas)
+  /// Estes pontos não podem mais ser conquistados pois a campanha terminou
+  saldoReservadoExpirado  Decimal               @default(0) @db.Decimal(10, 2)
+  /// Histórico de saldo reservado expirado com detalhamento por campanha
+  /// Estrutura JSON: { "campanhaId": { "titulo": string, "valor": number, "dataExpiracao": string }[] }
+  historicoSaldoReservadoExpirado Json?
   /// Hash do token de reset de senha (SHA-256).
   /// REMOVIDA restrição @unique para permitir múltiplos valores NULL (Princípio 5.5).
   tokenResetarSenha       String?
@@ -443,6 +449,12 @@ model EnvioVenda {
   @@index([status])
   @@index([numeroPedido])
   @@index([requisitoId])
+  // ✅ ÍNDICES COMPOSTOS PARA OTIMIZAÇÃO DE QUERIES DO DASHBOARD
+  @@index([vendedorId, status, pontosAdicionadosAoSaldo])
+  @@index([vendedorId, status, dataValidacao])
+  @@index([vendedorId, campanhaId, requisitoId, status])
+  @@index([status, dataValidacao])
+  @@index([numeroCartelaAtendida, pontosAdicionadosAoSaldo])
   @@index([codigoReferenciaUsado])
   @@index([pontosAdicionadosAoSaldo])
   @@index([pontosLiquidados])
@@ -583,6 +595,9 @@ model CartelaConcluida {
   vendedor      Usuario  @relation(fields: [vendedorId], references: [id])
 
   @@unique([vendedorId, campanhaId, numeroCartela], map: "vendedor_campanha_cartela_unica")
+  // ✅ ÍNDICES PARA OTIMIZAÇÃO DE QUERIES DO DASHBOARD
+  @@index([vendedorId, campanhaId])
+  @@index([campanhaId])
   @@map("cartelas_concluidas")
 }
 

@@ -203,10 +203,10 @@ export default function AdminOticasPage() {
 
   if (isAuthLoading || (isLoading && oticas.length === 0)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto mb-4" />
-          <p className="text-gray-600 font-medium">Carregando óticas...</p>
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground font-medium">Carregando óticas...</p>
         </div>
       </div>
     );
@@ -231,7 +231,7 @@ export default function AdminOticasPage() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
-        className="relative overflow-hidden rounded-3xl p-8 md:p-10
+        className="relative overflow-hidden rounded-3xl p-4 sm:p-6
                    bg-gradient-to-br from-primary/10 via-primary/5 to-transparent
                    border border-primary/20 backdrop-blur-sm"
       >
@@ -239,38 +239,38 @@ export default function AdminOticasPage() {
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-primary-light/10 rounded-full blur-3xl -z-10" />
 
-        <div className="relative flex items-start gap-6">
+        <div className="relative flex items-center gap-3 sm:gap-4">
           {/* Avatar/Ícone */}
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-            className="hidden sm:flex items-center justify-center w-20 h-20 rounded-2xl
+            className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-xl
                        bg-gradient-to-br from-primary to-primary-light
-                       shadow-lg shadow-primary/30"
+                       shadow-lg shadow-primary/30 flex-shrink-0"
           >
-            <Building2 className="w-10 h-10 text-primary-foreground" />
+            <Building2 className="w-6 h-6 sm:w-7 sm:h-7 text-primary-foreground" />
           </motion.div>
 
           {/* Texto */}
-          <div className="flex-1 space-y-3">
+          <div className="flex-1 min-w-0">
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.3, duration: 0.5 }}
-              className="flex items-center gap-3 flex-wrap"
+              className="flex items-center gap-2 sm:gap-3"
             >
-              <h1 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight whitespace-nowrap">
                 Gerenciamento de <span className="text-gradient">Óticas</span>
               </h1>
-              <Sparkles className="w-6 h-6 text-primary animate-pulse" />
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-pulse flex-shrink-0" />
             </motion.div>
 
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4, duration: 0.5 }}
-              className="text-base md:text-lg text-muted-foreground leading-relaxed max-w-2xl"
+              className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap mt-1"
             >
               Gerencie as óticas parceiras da plataforma de forma simples e eficiente
             </motion.p>
@@ -312,7 +312,7 @@ export default function AdminOticasPage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.6, duration: 0.4 }}
-          className="bg-card rounded-xl shadow-sm border border-border p-4 hover:shadow-md transition-shadow"
+          className="glass rounded-xl p-4 border border-border/50 hover:shadow-lg transition-all"
         >
           <p className="text-sm text-muted-foreground font-medium">Total</p>
           <p className="text-2xl font-bold text-foreground mt-1">{oticas.length}</p>
@@ -321,10 +321,10 @@ export default function AdminOticasPage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.7, duration: 0.4 }}
-          className="bg-card rounded-xl shadow-sm border border-border p-4 hover:shadow-md transition-shadow"
+          className="glass rounded-xl p-4 border border-success/30 bg-success/5 hover:shadow-lg transition-all"
         >
-          <p className="text-sm text-emerald-600 font-medium">Ativas</p>
-          <p className="text-2xl font-bold text-emerald-700 mt-1">
+          <p className="text-sm text-success font-medium">Ativas</p>
+          <p className="text-2xl font-bold text-success mt-1">
             {oticas.filter((o) => o.ativa).length}
           </p>
         </motion.div>
@@ -332,10 +332,10 @@ export default function AdminOticasPage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.8, duration: 0.4 }}
-          className="bg-card rounded-xl shadow-sm border border-border p-4 hover:shadow-md transition-shadow"
+          className="glass rounded-xl p-4 border border-purple-500/30 bg-purple-500/5 hover:shadow-lg transition-all"
         >
-          <p className="text-sm text-purple-600 font-medium">Matrizes</p>
-          <p className="text-2xl font-bold text-purple-700 mt-1">
+          <p className="text-sm text-purple-500 font-medium">Matrizes</p>
+          <p className="text-2xl font-bold text-purple-500 mt-1">
             {oticas.filter((o) => o.ehMatriz).length}
           </p>
         </motion.div>
@@ -343,10 +343,10 @@ export default function AdminOticasPage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.9, duration: 0.4 }}
-          className="bg-card rounded-xl shadow-sm border border-border p-4 hover:shadow-md transition-shadow"
+          className="glass rounded-xl p-4 border border-primary/30 bg-primary/5 hover:shadow-lg transition-all"
         >
-          <p className="text-sm text-blue-600 font-medium">Filiais</p>
-          <p className="text-2xl font-bold text-blue-700 mt-1">
+          <p className="text-sm text-primary font-medium">Filiais</p>
+          <p className="text-2xl font-bold text-primary mt-1">
             {oticas.filter((o) => !o.ehMatriz).length}
           </p>
         </motion.div>
@@ -357,24 +357,24 @@ export default function AdminOticasPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.0, duration: 0.6 }}
-        className="bg-card rounded-xl shadow-sm border border-border overflow-hidden"
+        className="glass rounded-xl border border-border/50 overflow-hidden"
       >
           {/* Toggle Filtros */}
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+            className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-accent/50 transition-colors"
           >
             <div className="flex items-center gap-3">
-              <Filter className="h-5 w-5 text-gray-600" />
-              <span className="font-semibold text-gray-900">Filtros</span>
+              <Filter className="h-5 w-5 text-muted-foreground" />
+              <span className="font-semibold text-foreground">Filtros</span>
               {(filtroNome || filtroCnpj || filtroStatus !== 'todos' || filtroTipo !== 'todos') && (
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
                   Ativos
                 </span>
               )}
             </div>
             <svg
-              className={`h-5 w-5 text-gray-600 transition-transform ${
+              className={`h-5 w-5 text-muted-foreground transition-transform ${
                 showFilters ? 'rotate-180' : ''
               }`}
               fill="none"
@@ -387,11 +387,11 @@ export default function AdminOticasPage() {
 
           {/* Campos de Filtro */}
           {showFilters && (
-            <div className="px-6 pb-6 border-t border-gray-100">
+            <div className="px-6 pb-6 border-t border-border/50">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
                 {/* Filtro: Nome */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     Nome
                   </label>
                   <input
@@ -399,13 +399,13 @@ export default function AdminOticasPage() {
                     value={filtroNome}
                     onChange={(e) => setFiltroNome(e.target.value)}
                     placeholder="Buscar por nome..."
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full px-4 py-2 rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
                   />
                 </div>
 
                 {/* Filtro: CNPJ */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     CNPJ
                   </label>
                   <input
@@ -413,19 +413,19 @@ export default function AdminOticasPage() {
                     value={filtroCnpj}
                     onChange={(e) => setFiltroCnpj(e.target.value)}
                     placeholder="Buscar por CNPJ..."
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full px-4 py-2 rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
                   />
                 </div>
 
                 {/* Filtro: Status */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     Status
                   </label>
                   <select
                     value={filtroStatus}
                     onChange={(e) => setFiltroStatus(e.target.value as any)}
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full px-4 py-2 rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     <option value="todos">Todos</option>
                     <option value="ativa">Ativas</option>
@@ -435,13 +435,13 @@ export default function AdminOticasPage() {
 
                 {/* Filtro: Tipo */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     Tipo
                   </label>
                   <select
                     value={filtroTipo}
                     onChange={(e) => setFiltroTipo(e.target.value as any)}
-                    className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full px-4 py-2 rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     <option value="todos">Todos</option>
                     <option value="matriz">Matrizes</option>
@@ -459,7 +459,7 @@ export default function AdminOticasPage() {
                     setFiltroStatus('todos');
                     setFiltroTipo('todos');
                   }}
-                  className="mt-4 px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors"
+                  className="mt-4 px-4 py-2 rounded-lg text-sm font-semibold text-foreground bg-muted hover:bg-muted/80 transition-colors"
                 >
                   Limpar Filtros
                 </button>
@@ -476,15 +476,15 @@ export default function AdminOticasPage() {
       >
         {isLoading ? (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : oticasFiltradas.length === 0 ? (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
-            <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+          <div className="glass rounded-xl border border-border/50 p-12 text-center">
+            <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-lg font-semibold text-foreground mb-2">
               Nenhuma ótica encontrada
             </h3>
-            <p className="text-gray-600 mb-6">
+            <p className="text-muted-foreground mb-6">
               {oticas.length === 0
                 ? 'Adicione a primeira ótica para começar'
                 : 'Tente ajustar os filtros'}
@@ -492,7 +492,7 @@ export default function AdminOticasPage() {
             {oticas.length === 0 && (
               <button
                 onClick={handleAbrirModalCriar}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-primary to-primary-light text-primary-foreground font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all"
               >
                 <Plus className="h-5 w-5" />
                 Adicionar Primeira Ótica

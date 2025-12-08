@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, ReactNode, useMemo, useEffect } from "react";
-import { BookOpen, Grid3x3, CheckCircle } from "lucide-react";
+import { useState, ReactNode, useMemo, useEffect, useRef } from "react";
+import { BookOpen, Grid3x3, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
 
 /**
  * Interface para os dados de uma Cartela
@@ -37,17 +37,17 @@ interface TabsCampanhaComRegrasProps {
    * Lista de cartelas disponíveis na campanha
    */
   cartelas: Cartela[];
-  
+
   /**
    * Se true, adiciona aba de Regras como primeira aba
    */
   incluirAbaRegras?: boolean;
-  
+
   /**
    * Mapa de cartelas completas (numeroCartela -> boolean)
    */
   cartelasCompletas?: Map<number, boolean>;
-  
+
   /**
    * Função render prop que recebe o tipo e ID da aba ativa
    * e retorna o conteúdo a ser exibido
@@ -78,6 +78,7 @@ interface TabsCampanhaComRegrasProps {
  * - Render props pattern para flexibilidade de conteúdo
  * - Acessibilidade (ARIA roles e labels)
  * - Design glassmorphism elegante
+ * - Scroll horizontal com controles para mobile
  * 
  * @example
  * <TabsCampanhaComRegras 
@@ -152,6 +153,39 @@ export default function TabsCampanhaComRegras({
     : abaAtivaInterna || primeiraAbaId;
 
   // ========================================
+  // SCROLL LOGIC
+  // ========================================
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [showLeftArrow, setShowLeftArrow] = useState(false);
+  const [showRightArrow, setShowRightArrow] = useState(false);
+
+  const checkScroll = () => {
+    if (scrollContainerRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
+      // Mostrar seta esquerda se rolou algo
+      setShowLeftArrow(scrollLeft > 0);
+      // Mostrar seta direita se ainda tem conteúdo para rolar (com margem de erro de 1px)
+      setShowRightArrow(scrollLeft < scrollWidth - clientWidth - 1);
+    }
+  };
+
+  const scroll = (direction: 'left' | 'right') => {
+    if (scrollContainerRef.current) {
+      const scrollAmount = 200;
+      scrollContainerRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  useEffect(() => {
+    checkScroll();
+    window.addEventListener('resize', checkScroll);
+    return () => window.removeEventListener('resize', checkScroll);
+  }, [abas]);
+
+  // ========================================
   // VALIDAÇÃO: Nenhuma aba disponível
   // ========================================
   if (abas.length === 0) {
@@ -187,60 +221,88 @@ export default function TabsCampanhaComRegras({
       {/* ========================================
           HEADER: Lista de Abas (Tab Buttons)
           ======================================== */}
-      <div
-        role="tablist"
-        aria-label="Abas da campanha"
-        className="overflow-x-auto pb-2 no-scrollbar"
-      >
-        <div className="flex items-center gap-2 min-w-max md:min-w-0 md:flex-wrap min-h-[52px]">
-          {abas.map((aba) => {
-            const isAtiva = abaAtivaAtualId === aba.id;
-            
-            return (
-              <button
-                key={aba.id}
-                role="tab"
-                aria-selected={isAtiva}
-                aria-controls={`tabpanel-${aba.id}`}
-                id={`tab-${aba.id}`}
-                onClick={() => handleTabClick(aba)}
-                className={`
-                  group relative px-2.5 py-2 md:px-3 md:py-2 rounded-lg font-medium 
-                  transition-all duration-200 focus:outline-none focus:ring-2 
-                  focus:ring-primary
-                  flex items-center gap-1 whitespace-nowrap
-                  ${
-                    isAtiva
+      {/* ========================================
+          HEADER: Lista de Abas (Tab Buttons)
+          ======================================== */}
+      <div className="flex items-center gap-2 w-full">
+        {/* Seta Esquerda (Mobile) */}
+        {showLeftArrow && (
+          <button
+            onClick={() => scroll('left')}
+            className="shrink-0 p-1.5 rounded-full bg-background/90 backdrop-blur-sm border border-border shadow-sm text-foreground hover:bg-accent hover:text-accent-foreground transition-all md:hidden"
+            aria-label="Rolar para esquerda"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+        )}
+
+        <div
+          ref={scrollContainerRef}
+          onScroll={checkScroll}
+          role="tablist"
+          aria-label="Abas da campanha"
+          className="flex-1 w-0 overflow-x-auto pb-2 no-scrollbar scroll-smooth"
+        >
+          <div className="flex items-center gap-2 min-w-max md:min-w-0 md:flex-wrap min-h-[52px] px-1">
+            {abas.map((aba) => {
+              const isAtiva = abaAtivaAtualId === aba.id;
+
+              return (
+                <button
+                  key={aba.id}
+                  role="tab"
+                  aria-selected={isAtiva}
+                  aria-controls={`tabpanel-${aba.id}`}
+                  id={`tab-${aba.id}`}
+                  onClick={() => handleTabClick(aba)}
+                  className={`
+                    group relative px-2.5 py-2 md:px-3 md:py-2 rounded-lg font-medium 
+                    transition-all duration-200 focus:outline-none focus:ring-2 
+                    focus:ring-primary
+                    flex items-center gap-1 whitespace-nowrap
+                    ${isAtiva
                       ? "bg-primary text-primary-foreground dark:text-primary-foreground shadow-md"
                       : "glass border border-border/50 text-muted-foreground hover:text-foreground hover:border-primary/30 hover:shadow-md"
-                  }
-                `}
-              >
-                {/* Ícone */}
-                {aba.icone && (
-                  <span className={isAtiva ? "opacity-100" : "opacity-60 group-hover:opacity-100 transition-opacity"}>
-                    {aba.icone}
+                    }
+                  `}
+                >
+                  {/* Ícone */}
+                  {aba.icone && (
+                    <span className={isAtiva ? "opacity-100" : "opacity-60 group-hover:opacity-100 transition-opacity"}>
+                      {aba.icone}
+                    </span>
+                  )}
+
+                  {/* Texto da aba */}
+                  <span className="text-xs md:text-sm font-semibold">
+                    {aba.label}
                   </span>
-                )}
-                
-                {/* Texto da aba */}
-                <span className="text-xs md:text-sm font-semibold">
-                  {aba.label}
-                </span>
 
-                {/* Ícone de Check para cartelas completas */}
-                {aba.isCompleta && aba.tipo === "cartela" && (
-                  <CheckCircle className="h-4 w-4 text-green-500" />
-                )}
+                  {/* Ícone de Check para cartelas completas */}
+                  {aba.isCompleta && aba.tipo === "cartela" && (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  )}
 
-                {/* Indicador visual de aba ativa (pulso sutil) */}
-                {isAtiva && (
-                  <span className="absolute inset-0 rounded-lg bg-primary/20 animate-pulse" />
-                )}
-              </button>
-            );
-          })}
+                  {/* Indicador visual de aba ativa (pulso sutil) */}
+                  {isAtiva && (
+                    <span className="absolute inset-0 rounded-lg bg-primary/20 animate-pulse" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        {/* Seta Direita (Mobile) */}
+        {showRightArrow && (
+          <button
+            onClick={() => scroll('right')}
+            className="shrink-0 p-1.5 rounded-full bg-background/90 backdrop-blur-sm border border-border shadow-sm text-foreground hover:bg-accent hover:text-accent-foreground transition-all md:hidden"
+            aria-label="Rolar para direita"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* ========================================

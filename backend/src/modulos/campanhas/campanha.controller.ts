@@ -244,13 +244,39 @@ export class CampanhaController {
   }
 
   /**
-   * Atualiza produtos de um requisito específico (Sprint 21).
+   * Verifica o status de múltiplos produtos (usados em validações ou não).
+   *
+   * Rota: POST /api/campanhas/requisitos/:requisitoId/produtos/verificar
+   * Acesso: Admin apenas
+   *
+   * @param requisitoId - UUID do requisito
+   * @param dto - Lista de códigos de referência a verificar
+   * @returns Status de cada produto (foi usado, pode editar, pode remover)
+   */
+  @UseGuards(JwtAuthGuard, PapeisGuard)
+  @Papeis('ADMIN')
+  @Post('requisitos/:requisitoId/produtos/verificar')
+  async verificarProdutosUsados(
+    @Param('requisitoId') requisitoId: string,
+    @Body() dto: { codigosRef: string[] },
+    @Req() req,
+  ) {
+    this.logger.log(`[POST] [ADMIN] Verificando produtos do requisito: ${requisitoId} (Admin: ${req.user.email})`);
+    return this.campanhaService.verificarProdutosUsados(requisitoId, dto.codigosRef);
+  }
+
+  /**
+   * Atualiza produtos de um requisito específico (Sprint 21 - Edição Granular).
    *
    * Rota: PATCH /api/campanhas/requisitos/:requisitoId/produtos
    * Acesso: Admin apenas
    *
+   * Suporta dois modos:
+   * 1. Edição Granular: adicionar/editar/remover produtos seletivamente
+   * 2. Substituição Completa: compatibilidade com método antigo (importSessionId ou produtos[])
+   *
    * @param requisitoId - UUID do requisito
-   * @param dto - Dados dos produtos (importSessionId ou produtos[])
+   * @param dto - Dados dos produtos (granular ou substituição completa)
    * @param req - Request com dados do usuário
    * @returns Requisito atualizado com novos produtos
    */
@@ -259,7 +285,15 @@ export class CampanhaController {
   @Patch('requisitos/:requisitoId/produtos')
   async atualizarProdutosRequisito(
     @Param('requisitoId') requisitoId: string,
-    @Body() dto: { importSessionId?: string; produtos?: Array<{ codigoRef: string; pontosReais: number }> },
+    @Body() dto: {
+      // Edição granular
+      adicionar?: Array<{ codigoRef: string; pontosReais: number }>;
+      editar?: Array<{ codigoRef: string; pontosReais: number }>;
+      remover?: string[];
+      // Compatibilidade (método antigo)
+      importSessionId?: string;
+      produtos?: Array<{ codigoRef: string; pontosReais: number }>;
+    },
     @Req() req,
   ) {
     this.logger.log(`[PATCH] [ADMIN] Atualizando produtos do requisito: ${requisitoId} (Admin: ${req.user.email})`);

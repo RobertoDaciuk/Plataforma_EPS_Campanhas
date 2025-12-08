@@ -117,6 +117,17 @@ export class AtualizarCampanhaAvancadaDto {
   regras?: string;
 
   /**
+   * Tags/etiquetas da campanha para categorização e busca.
+   * Array de strings opcionais que ajudam a organizar e filtrar campanhas.
+   * 
+   * @example ["Lentes", "Promoção", "Q1 2025"]
+   */
+  @IsOptional()
+  @IsArray({ message: 'Tags devem ser um array' })
+  @IsString({ each: true, message: 'Cada tag deve ser uma string' })
+  tags?: string[];
+
+  /**
    * URL da planilha de produtos.
    */
   @IsString({ message: 'A URL da planilha deve ser uma string' })

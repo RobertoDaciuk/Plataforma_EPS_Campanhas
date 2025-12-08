@@ -24,6 +24,7 @@
     "@nestjs/mapped-types": "^2.1.0",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.1.7",
+    "@nestjs/schedule": "^4.1.0",
     "@nestjs/throttler": "^6.4.0",
     "@prisma/client": "^6.18.0",
     "bcrypt": "^6.0.0",

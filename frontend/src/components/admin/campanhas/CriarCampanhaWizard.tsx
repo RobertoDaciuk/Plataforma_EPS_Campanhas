@@ -26,8 +26,8 @@ type Campanha = {
   cartelas?: Array<any>;
   // produtosCampanha REMOVIDO (Sprint 21): produtos agora são sempre por requisito
 };
-import { fromZonedTime, toZonedTime, format } from 'date-fns-tz';
-import { startOfDay, endOfDay, parseISO } from 'date-fns';
+import { format } from 'date-fns';
+import { converterParaBR, converterParaUTC } from '@/lib/timezone';
 
 // Importar steps individuais
 import Step1DadosBasicos from './wizard-steps/Step1DadosBasicos';
@@ -38,8 +38,6 @@ import Step4EventosEspeciais from './wizard-steps/Step4EventosEspeciais';
 import Step5Regras from './wizard-steps/Step5Regras';
 import Step6Revisao from './wizard-steps/Step6Revisao';
 import PreviewCampanha from './PreviewCampanha';
-
-const timeZone = 'America/Sao_Paulo';
 
 interface Props {
   isOpen: boolean;
@@ -169,6 +167,8 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
   const [state, setState] = useState<WizardState>(initialState);
   const [isLoading, setIsLoading] = useState(false);
   const [isSmallScreen, setIsSmallScreen] = useState(false);
+  // ✅ Estado para armazenar cartelas originais filtradas (apenas Cartela 1 no modo AUTO_REPLICANTE)
+  const [cartelasOriginaisFiltradas, setCartelasOriginaisFiltradas] = useState<any[]>([]);
 
   const totalSteps = 6; // Sprint 21: Removido Step3Produtos (agora produtos são por requisito)
   const isEdicao = !!campanhaParaEditar;
@@ -198,17 +198,13 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
         console.log('📥 Campanha completa carregada:', campanhaCompleta);
 
         // Converte as datas UTC do banco para o fuso de São Paulo e formata para o input
-        const dataInicioLocal = format(
-          toZonedTime(new Date(campanhaCompleta.dataInicio), timeZone),
-          'yyyy-MM-dd'
-        );
-        const dataFimLocal = format(
-          toZonedTime(new Date(campanhaCompleta.dataFim), timeZone),
-          'yyyy-MM-dd'
-        );
+        const dataInicioBR = converterParaBR(campanhaCompleta.dataInicio);
+        const dataFimBR = converterParaBR(campanhaCompleta.dataFim);
+        const dataInicioLocal = format(dataInicioBR, 'yyyy-MM-dd');
+        const dataFimLocal = format(dataFimBR, 'yyyy-MM-dd');
 
         // Carregar cartelas completas (requisitos + produtos + condições)
-        const cartelas = (campanhaCompleta.cartelas || []).map((cartela: any) => ({
+        let cartelasMapeadas = (campanhaCompleta.cartelas || []).map((cartela: any) => ({
           numeroCartela: cartela.numeroCartela,
           descricao: cartela.descricao || '',
           requisitos: (cartela.requisitos || []).map((req: any) => ({
@@ -234,14 +230,34 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
           })),
         }));
 
+        // ✅ CORREÇÃO: No modo AUTO_REPLICANTE, mostrar apenas a Cartela 1 (Cartela Base) na edição
+        // Cartelas auto-replicadas (numeroCartela > 1) não devem aparecer na interface de edição
+        // Lógica: Se existe Cartela 1 e existem outras cartelas, mostrar apenas a Cartela Base
+        const todasCartelas = cartelasMapeadas;
+        const cartelaBase = todasCartelas.find((c: any) => c.numeroCartela === 1);
+        const temOutrasCartelas = todasCartelas.some((c: any) => c.numeroCartela > 1);
+        
+        // Se existe Cartela Base E existem outras cartelas (auto-replicadas), mostrar apenas a Cartela Base
+        // No modo AUTO_REPLICANTE, apenas a Cartela 1 é editável; as outras são geradas automaticamente
+        const cartelas = (cartelaBase && temOutrasCartelas)
+          ? [cartelaBase] // Modo AUTO_REPLICANTE: mostrar apenas Cartela Base (número 1)
+          : cartelasMapeadas; // Sem outras cartelas ou modo diferente: mostrar todas
+
+        // ✅ Armazenar cartelas originais filtradas para usar em cartelasOriginais
+        // No modo AUTO_REPLICANTE, apenas a Cartela 1 deve ser considerada como "original" para bloqueio
+        const cartelasOriginaisFiltradasParaPassar = (cartelaBase && temOutrasCartelas)
+          ? [cartelaBase] // Modo AUTO_REPLICANTE: apenas Cartela Base é considerada original
+          : cartelasMapeadas; // Sem outras cartelas: todas são originais
+        setCartelasOriginaisFiltradas(cartelasOriginaisFiltradasParaPassar);
+
         // Carregar eventos especiais
         const eventosEspeciais = (campanhaCompleta.eventosEspeciais || []).map((evento: any) => ({
           id: evento.id, // Importante para edição
           nome: evento.nome,
           descricao: evento.descricao,
           multiplicador: Number(evento.multiplicador),
-          dataInicio: format(toZonedTime(new Date(evento.dataInicio), timeZone), 'yyyy-MM-dd'),
-          dataFim: format(toZonedTime(new Date(evento.dataFim), timeZone), 'yyyy-MM-dd'),
+          dataInicio: format(converterParaBR(evento.dataInicio), 'yyyy-MM-dd'),
+          dataFim: format(converterParaBR(evento.dataFim), 'yyyy-MM-dd'),
           ativo: evento.ativo,
           corDestaque: evento.corDestaque,
         }));
@@ -261,6 +277,7 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
           imagemCampanha1x1Url: campanhaCompleta.imagemCampanha1x1Url || '',
           regras: campanhaCompleta.regras || '',
           tipoPedido: campanhaCompleta.tipoPedido || '',
+          tags: campanhaCompleta.tags || [], // ✅ Carregar tags
           paraTodasOticas: campanhaCompleta.paraTodasOticas || false,
           oticasAlvoIds,
           matrizesSelecionadasIds: [], // Será preenchido pelo Step2Targeting
@@ -288,8 +305,43 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
     }
   }, [campanhaParaEditar, isOpen]);
 
+  // Validação para permitir avançar para o próximo step
+  const canProceed = (): boolean => {
+    switch (currentStep) {
+      case 1: // Dados Básicos
+        return !!(
+          state.titulo.trim() &&
+          state.descricao.trim() &&
+          state.dataInicio &&
+          state.dataFim &&
+          state.tipoPedido
+        );
+      case 2: // Targeting
+        return state.paraTodasOticas || state.oticasAlvoIds.length > 0;
+      case 3: // Cartelas
+        return state.cartelas.length > 0 && state.cartelas.every(
+          (cartela) =>
+            cartela.requisitos.length > 0 &&
+            cartela.requisitos.every(
+              (req) =>
+                req.descricao.trim() &&
+                req.quantidade > 0 &&
+                ((req.produtos && req.produtos.length > 0) || !!req.importSessionId)
+            )
+        );
+      case 4: // Eventos Especiais (opcional, sempre pode prosseguir)
+        return true;
+      case 5: // Regras (opcional, sempre pode prosseguir)
+        return true;
+      case 6: // Revisão (não há próximo step)
+        return false;
+      default:
+        return false;
+    }
+  };
+
   const handleNext = () => {
-    if (currentStep < totalSteps) {
+    if (currentStep < totalSteps && canProceed()) {
       console.log(`🔄 Navegando de Step ${currentStep} → Step ${currentStep + 1}`);
       setCurrentStep(currentStep + 1);
     }
@@ -305,9 +357,11 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
     setIsLoading(true);
     try {
       // Converte as datas locais (string 'yyyy-MM-dd') para UTC antes de enviar
-      // IMPORTANTE: Concatenar 'T00:00:00' força interpretação como meia-noite LOCAL
-      const dataInicioUtc = fromZonedTime(new Date(state.dataInicio + 'T00:00:00'), timeZone).toISOString();
-      const dataFimUtc = fromZonedTime(new Date(state.dataFim + 'T23:59:59'), timeZone).toISOString();
+      // IMPORTANTE: Concatenar 'T00:00:00' força interpretação como meia-noite LOCAL em São Paulo
+      const dataInicioLocal = new Date(state.dataInicio + 'T00:00:00');
+      const dataFimLocal = new Date(state.dataFim + 'T23:59:59');
+      const dataInicioUtc = converterParaUTC(dataInicioLocal).toISOString();
+      const dataFimUtc = converterParaUTC(dataFimLocal).toISOString();
 
       if (isEdicao) {
         // ======================================================================
@@ -329,8 +383,8 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
             nome: evento.nome,
             descricao: evento.descricao,
             multiplicador: Number(evento.multiplicador),
-            dataInicio: fromZonedTime(new Date(evento.dataInicio + 'T00:00:00'), timeZone).toISOString(),
-            dataFim: fromZonedTime(new Date(evento.dataFim + 'T23:59:59'), timeZone).toISOString(),
+            dataInicio: converterParaUTC(new Date(evento.dataInicio + 'T00:00:00')).toISOString(),
+            dataFim: converterParaUTC(new Date(evento.dataFim + 'T23:59:59')).toISOString(),
             ativo: !!evento.ativo,
             corDestaque: evento.corDestaque,
           }));
@@ -343,8 +397,8 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
             nome: evento.nome,
             descricao: evento.descricao,
             multiplicador: Number(evento.multiplicador),
-            dataInicio: fromZonedTime(new Date(evento.dataInicio + 'T00:00:00'), timeZone).toISOString(),
-            dataFim: fromZonedTime(new Date(evento.dataFim + 'T23:59:59'), timeZone).toISOString(),
+            dataInicio: converterParaUTC(new Date(evento.dataInicio + 'T00:00:00')).toISOString(),
+            dataFim: converterParaUTC(new Date(evento.dataFim + 'T23:59:59')).toISOString(),
             ativo: !!evento.ativo,
             corDestaque: evento.corDestaque,
           }));
@@ -413,8 +467,8 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
           nome: evento.nome,
           descricao: evento.descricao,
           multiplicador: Number(evento.multiplicador),
-          dataInicio: fromZonedTime(new Date(evento.dataInicio + 'T00:00:00'), timeZone).toISOString(),
-          dataFim: fromZonedTime(new Date(evento.dataFim + 'T23:59:59'), timeZone).toISOString(),
+          dataInicio: converterParaUTC(new Date(evento.dataInicio + 'T00:00:00')).toISOString(),
+          dataFim: converterParaUTC(new Date(evento.dataFim + 'T23:59:59')).toISOString(),
           ativo: !!evento.ativo,
           corDestaque: evento.corDestaque,
         }));
@@ -598,23 +652,23 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
             className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
           />
 
-          {/* Modal - Tela Quase Completa */}
+          {/* Modal - Compacto e Otimizado */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: "spring", duration: 0.5 }}
-            className="fixed inset-4 md:inset-10 z-50 overflow-hidden"
+            transition={{ type: "spring", duration: 0.3, stiffness: 300 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
-            <div className="w-full h-full bg-gradient-to-br from-white via-white to-gray-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800 rounded-2xl shadow-2xl flex flex-col border border-gray-200 dark:border-gray-700">
-              {/* Header */}
-              <div className="relative p-6 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-blue-500/10 border-b border-gray-200 dark:border-gray-700">
-                <div className="flex items-center justify-between mb-6">
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+            <div className="w-full max-w-[1600px] max-h-[95vh] bg-gradient-to-br from-white via-white to-gray-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800 rounded-xl sm:rounded-2xl shadow-2xl flex flex-col border border-gray-200 dark:border-gray-700 overflow-hidden">
+              {/* Header Compacto */}
+              <div className="relative px-4 py-3 sm:px-5 sm:py-4 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-blue-500/10 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">
                       {isEdicao ? `Editar: ${campanhaParaEditar.titulo}` : 'Nova Campanha'}
                     </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-1">
                       {isEdicao
                         ? 'Modifique as informações da campanha (cartelas não podem ser editadas)'
                         : 'Configure todos os detalhes da sua campanha de vendas'}
@@ -622,39 +676,40 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
                   </div>
                   <button
                     onClick={onClose}
-                    className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                    className="ml-2 p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
+                    aria-label="Fechar modal"
                   >
-                    <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
+                    <X className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                   </button>
                 </div>
 
-                {/* Progress Steps */}
-                <div className="flex items-center justify-between">
+                {/* Progress Steps Compacto */}
+                <div className="flex items-center justify-between gap-1 sm:gap-2">
                   {steps.map((step, index) => (
-                    <div key={step.number} className="flex items-center flex-1">
-                      <div className="flex flex-col items-center flex-1">
+                    <div key={step.number} className="flex items-center flex-1 min-w-0">
+                      <div className="flex flex-col items-center flex-1 min-w-0">
                         <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm transition-all duration-300 ${
+                          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-semibold text-xs transition-all duration-300 flex-shrink-0 ${
                             currentStep > step.number
-                              ? 'bg-green-500 text-white shadow-lg shadow-green-500/50'
+                              ? 'bg-green-500 text-white shadow-md shadow-green-500/50'
                               : currentStep === step.number
-                              ? 'bg-gradient-to-br from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/50'
+                              ? 'bg-gradient-to-br from-blue-500 to-purple-600 text-white shadow-md shadow-blue-500/50'
                               : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
                           }`}
                         >
                           {currentStep > step.number ? (
-                            <Check className="h-5 w-5" />
+                            <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                           ) : (
-                            <step.icon className="h-5 w-5" />
+                            <step.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                           )}
                         </div>
-                        <span className="text-xs mt-2 text-gray-600 dark:text-gray-400 hidden xl:block text-center">
+                        <span className="text-[10px] sm:text-xs mt-1 text-gray-600 dark:text-gray-400 hidden lg:block text-center truncate w-full px-0.5">
                           {step.title}
                         </span>
                       </div>
                       {index < steps.length - 1 && (
                         <div
-                          className={`h-1 flex-1 transition-all duration-500 ${
+                          className={`h-0.5 sm:h-1 flex-1 mx-0.5 sm:mx-1 transition-all duration-500 ${
                             currentStep > step.number 
                               ? 'bg-green-500' 
                               : 'bg-gray-200 dark:bg-gray-700'
@@ -666,15 +721,15 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
                 </div>
               </div>
 
-              {/* Content - Layout Split */}
-              <div className="flex-1 overflow-hidden flex">
-                {/* Lado Esquerdo - Preview (40%) */}
-                <div className="hidden xl:block w-2/5 border-r border-gray-200 dark:border-gray-700 overflow-y-auto">
+              {/* Content - Layout Split Compacto */}
+              <div className="flex-1 overflow-hidden flex min-h-0">
+                {/* Lado Esquerdo - Preview (35%) - Mais compacto */}
+                <div className="hidden lg:block w-[35%] border-r border-gray-200 dark:border-gray-700 overflow-y-auto">
                   <PreviewCampanha state={state} currentStep={currentStep} />
                 </div>
 
-                {/* Lado Direito - Formulário (60%) */}
-                <div className="flex-1 overflow-y-auto p-6 xl:p-8">
+                {/* Lado Direito - Formulário (65%) - Mais espaço */}
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 min-w-0">
                   <AnimatePresence mode="wait">
                     {currentStep === 1 && (
                       <Step1DadosBasicos
@@ -694,7 +749,7 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
                         state={state}
                         setState={setState}
                         modoEdicao={!!campanhaParaEditar}
-                        cartelasOriginais={campanhaParaEditar?.cartelas || []}
+                        cartelasOriginais={cartelasOriginaisFiltradas.length > 0 ? cartelasOriginaisFiltradas : (campanhaParaEditar?.cartelas || [])}
                         campanhaId={campanhaParaEditar?.id}
                       />
                     )}
@@ -711,44 +766,50 @@ export default function CriarCampanhaWizard({ isOpen, onClose, onSuccess, campan
                 </div>
               </div>
 
-              {/* Footer */}
-              <div className="p-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex items-center justify-between">
+              {/* Footer Compacto */}
+              <div className="px-4 py-3 sm:px-5 sm:py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex items-center justify-between flex-shrink-0">
                 <button
                   onClick={handlePrevious}
                   disabled={currentStep === 1}
-                  className="px-5 py-2.5 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 border border-gray-300 dark:border-gray-600 shadow-sm"
+                  className="px-4 py-2 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 border border-gray-300 dark:border-gray-600 shadow-sm active:scale-95"
+                  aria-label="Etapa anterior"
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                  Anterior
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Anterior</span>
                 </button>
 
-                <div className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Etapa {currentStep} de {totalSteps}
+                <div className="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400">
+                  {currentStep}/{totalSteps}
                 </div>
 
                 {currentStep < totalSteps ? (
                   <button
                     onClick={handleNext}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 text-white font-medium hover:from-blue-600 hover:to-purple-700 transition-all flex items-center gap-2 shadow-lg shadow-blue-500/30"
+                    disabled={!canProceed()}
+                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white text-sm font-medium hover:from-blue-600 hover:to-purple-700 transition-all flex items-center gap-1.5 shadow-md shadow-blue-500/30 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                    aria-label="Próxima etapa"
                   >
-                    Próximo
-                    <ChevronRight className="h-4 w-4" />
+                    <span className="hidden sm:inline">Próximo</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                 ) : (
                   <button
                     onClick={handleSubmit}
                     disabled={isLoading}
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold hover:from-green-600 hover:to-emerald-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-lg shadow-green-500/30"
+                    className="px-5 py-2 rounded-lg bg-gradient-to-r from-green-500 to-emerald-600 text-white text-sm font-semibold hover:from-green-600 hover:to-emerald-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-md shadow-green-500/30 active:scale-95"
+                    aria-label="Salvar campanha"
                   >
                     {isLoading ? (
                       <>
-                        <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Salvando...
+                        <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span className="hidden sm:inline">Salvando...</span>
+                        <span className="sm:hidden">...</span>
                       </>
                     ) : (
                       <>
-                        <Check className="h-5 w-5" />
-                        {isEdicao ? 'Atualizar' : 'Criar'} Campanha
+                        <Check className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">{isEdicao ? 'Atualizar' : 'Criar'} Campanha</span>
+                        <span className="sm:hidden">Salvar</span>
                       </>
                     )}
                   </button>

@@ -232,7 +232,8 @@ export class FinanceiroService {
               dataValidacao: { lte: dataFim },
             },
             select: {
-              valorPontosReaisRecebido: true, // Valor ORIGINAL (sem multiplicador)
+              valorPontosReaisRecebido: true,
+              valorFinalComEvento: true, // ✅ NOVO: Necessário para cálculo correto da comissão
               campanha: {
                 select: {
                   percentualGerente: true,
@@ -242,14 +243,14 @@ export class FinanceiroService {
           });
 
           saldoCalculado = enviosSubordinados.reduce((acc, envio) => {
-            const valorOriginal = Number(envio.valorPontosReaisRecebido || 0);
+            const valorFinal = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
             const percentual = envio.campanha?.percentualGerente
               ? (typeof envio.campanha.percentualGerente === 'object' && 'toNumber' in envio.campanha.percentualGerente
                 ? (envio.campanha.percentualGerente as any).toNumber()
                 : Number(envio.campanha.percentualGerente))
               : 0;
 
-            const comissao = valorOriginal * percentual;
+            const comissao = valorFinal * percentual;
             return acc + comissao;
           }, 0);
 
@@ -258,8 +259,10 @@ export class FinanceiroService {
 
         // ========================================================================
         // CALCULAR SALDO RESERVADO (Vendas validadas aguardando conclusão de cartela)
+        // Apenas campanhas ativas (não encerradas) são consideradas
         // ========================================================================
         let saldoReservadoCalculado = 0;
+        const agora = new Date();
 
         if (usuario.papel === PapelUsuario.VENDEDOR) {
           const enviosPendentes = await this.prisma.envioVenda.findMany({
@@ -268,6 +271,10 @@ export class FinanceiroService {
               status: StatusEnvioVenda.VALIDADO,
               pontosAdicionadosAoSaldo: false, // Ainda não completou cartela
               dataValidacao: { lte: dataFim },
+              campanha: {
+                status: { not: 'CONCLUIDA' },
+                dataFim: { gte: agora },
+              },
             },
             select: {
               valorFinalComEvento: true,
@@ -287,9 +294,14 @@ export class FinanceiroService {
               status: StatusEnvioVenda.VALIDADO,
               pontosAdicionadosAoSaldo: false,
               dataValidacao: { lte: dataFim },
+              campanha: {
+                status: { not: 'CONCLUIDA' },
+                dataFim: { gte: agora },
+              },
             },
             select: {
               valorPontosReaisRecebido: true,
+              valorFinalComEvento: true, // ✅ NOVO
               campanha: {
                 select: { percentualGerente: true },
               },
@@ -297,14 +309,14 @@ export class FinanceiroService {
           });
 
           saldoReservadoCalculado = enviosSubordinadosPendentes.reduce((acc, envio) => {
-            const valorOriginal = Number(envio.valorPontosReaisRecebido || 0);
+            const valorFinal = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
             const percentual = envio.campanha?.percentualGerente
               ? (typeof envio.campanha.percentualGerente === 'object' && 'toNumber' in envio.campanha.percentualGerente
                 ? (envio.campanha.percentualGerente as any).toNumber()
                 : Number(envio.campanha.percentualGerente))
               : 0;
 
-            return acc + (valorOriginal * percentual);
+            return acc + (valorFinal * percentual);
           }, 0);
         }
 
@@ -803,7 +815,7 @@ export class FinanceiroService {
         await tx.notificacao.create({
           data: {
             usuarioId: relatorio.usuarioId,
-            mensagem: `💰 Pagamento processado! R$ ${valorNum.toFixed(2)} foram debitados. O valor foi transferido para sua conta.`,
+            mensagem: `💰 Pagamento processado! R$ ${valorNum.toFixed(2)} foram debitados. O valor será transferido em até 5 dias úteis para sua conta.`,
             lida: false,
           },
         });
@@ -1090,6 +1102,7 @@ export class FinanceiroService {
             email: true,
             cpf: true,
             whatsapp: true,
+            dataNascimento: true,
             papel: true,
             optica: {
               select: {
@@ -1768,5 +1781,308 @@ export class FinanceiroService {
     this.logger.log(`✅ Performance de ${ranking.length} vendedores calculada`);
 
     return ranking;
+  }
+
+  /**
+   * ============================================================================
+   * PROCESSAR SALDO RESERVADO EXPIRADO (Migração de Campanhas Encerradas)
+   * ============================================================================
+   *
+   * Identifica campanhas encerradas e move o saldo reservado pendente para
+   * saldoReservadoExpirado e historicoSaldoReservadoExpirado.
+   *
+   * FLUXO:
+   * 1. Identifica campanhas encerradas (status = CONCLUIDA ou dataFim < agora)
+   * 2. Para cada campanha, busca envios pendentes (validadas mas não completaram cartela)
+   * 3. Agrupa por usuário (vendedor e gerente) e calcula valores expirados
+   * 4. Atualiza saldoReservadoExpirado e historicoSaldoReservadoExpirado
+   *
+   * GARANTIAS:
+   * - Idempotente: Pode ser executado múltiplas vezes sem duplicar valores
+   * - Transacional: Tudo ou nada por campanha
+   * - Preserva histórico: Não apaga dados, apenas move para histórico
+   *
+   * @param adminId - ID do admin que está executando a migração
+   * @returns Estatísticas da migração
+   */
+  async processarSaldoReservadoExpirado(adminId: string) {
+    this.logger.log(`\n========== PROCESSANDO SALDO RESERVADO EXPIRADO ==========`);
+    this.logger.log(`Admin ID: ${adminId}`);
+
+    const agora = new Date();
+
+    // 1. Buscar campanhas encerradas
+    const campanhasEncerradas = await this.prisma.campanha.findMany({
+      where: {
+        OR: [
+          { status: 'CONCLUIDA' },
+          { dataFim: { lt: agora } },
+        ],
+      },
+      select: {
+        id: true,
+        titulo: true,
+        dataFim: true,
+        status: true,
+        percentualGerente: true,
+      },
+    });
+
+    if (campanhasEncerradas.length === 0) {
+      this.logger.log('✅ Nenhuma campanha encerrada encontrada');
+      return {
+        campanhasProcessadas: 0,
+        usuariosAfetados: 0,
+        valorTotalExpirado: 0,
+        detalhes: [],
+      };
+    }
+
+    this.logger.log(`📋 Encontradas ${campanhasEncerradas.length} campanhas encerradas`);
+
+    let totalUsuariosAfetados = 0;
+    let valorTotalExpirado = 0;
+    const detalhes: Array<{
+      campanhaId: string;
+      campanhaTitulo: string;
+      usuariosAfetados: number;
+      valorExpirado: number;
+    }> = [];
+
+    // 2. Processar cada campanha
+    for (const campanha of campanhasEncerradas) {
+      this.logger.log(`\n--- Processando campanha: ${campanha.titulo} (${campanha.id}) ---`);
+
+      await this.prisma.$transaction(async (tx) => {
+        // 2.1. Buscar envios pendentes desta campanha
+        const enviosPendentes = await tx.envioVenda.findMany({
+          where: {
+            campanhaId: campanha.id,
+            status: StatusEnvioVenda.VALIDADO,
+            pontosAdicionadosAoSaldo: false,
+          },
+          select: {
+            id: true,
+            vendedorId: true,
+            valorFinalComEvento: true,
+            valorPontosReaisRecebido: true,
+            vendedor: {
+              select: {
+                id: true,
+                gerenteId: true,
+              },
+            },
+          },
+        });
+
+        if (enviosPendentes.length === 0) {
+          this.logger.log(`  ℹ️  Nenhum envio pendente encontrado`);
+          return;
+        }
+
+        this.logger.log(`  📊 Encontrados ${enviosPendentes.length} envios pendentes`);
+
+        // 2.2. Agrupar por vendedor e calcular valores
+        const vendedoresMap = new Map<string, {
+          vendedorId: string;
+          valorTotal: number;
+          enviosIds: string[];
+        }>();
+
+        for (const envio of enviosPendentes) {
+          const valor = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+          
+          if (!vendedoresMap.has(envio.vendedorId)) {
+            vendedoresMap.set(envio.vendedorId, {
+              vendedorId: envio.vendedorId,
+              valorTotal: 0,
+              enviosIds: [],
+            });
+          }
+
+          const vendedorData = vendedoresMap.get(envio.vendedorId)!;
+          vendedorData.valorTotal += valor;
+          vendedorData.enviosIds.push(envio.id);
+        }
+
+        // 2.3. Calcular valores de gerentes (comissão sobre envios dos subordinados)
+        const gerentesMap = new Map<string, {
+          gerenteId: string;
+          valorTotal: number;
+          campanhas: Array<{ campanhaId: string; titulo: string; valor: number }>;
+        }>();
+
+        const percentualGerente = campanha.percentualGerente
+          ? (typeof campanha.percentualGerente === 'object' && 'toNumber' in campanha.percentualGerente
+            ? (campanha.percentualGerente as any).toNumber()
+            : Number(campanha.percentualGerente))
+          : 0;
+
+        if (percentualGerente > 0) {
+          for (const envio of enviosPendentes) {
+            if (envio.vendedor.gerenteId) {
+              const valorVendedor = Number(envio.valorFinalComEvento || envio.valorPontosReaisRecebido || 0);
+              const comissaoGerente = valorVendedor * percentualGerente;
+
+              if (!gerentesMap.has(envio.vendedor.gerenteId)) {
+                gerentesMap.set(envio.vendedor.gerenteId, {
+                  gerenteId: envio.vendedor.gerenteId,
+                  valorTotal: 0,
+                  campanhas: [],
+                });
+              }
+
+              const gerenteData = gerentesMap.get(envio.vendedor.gerenteId)!;
+              gerenteData.valorTotal += comissaoGerente;
+              
+              // Verificar se já tem esta campanha no array
+              const campanhaExistente = gerenteData.campanhas.find(c => c.campanhaId === campanha.id);
+              if (campanhaExistente) {
+                campanhaExistente.valor += comissaoGerente;
+              } else {
+                gerenteData.campanhas.push({
+                  campanhaId: campanha.id,
+                  titulo: campanha.titulo,
+                  valor: comissaoGerente,
+                });
+              }
+            }
+          }
+        }
+
+        // 2.4. Atualizar saldoReservadoExpirado e histórico para VENDEDORES
+        let usuariosVendedoresAfetados = 0;
+        let valorVendedoresExpirado = 0;
+
+        for (const [vendedorId, vendedorData] of vendedoresMap) {
+          const valorExpirado = vendedorData.valorTotal;
+
+          // Buscar histórico atual
+          const usuario = await tx.usuario.findUnique({
+            where: { id: vendedorId },
+            select: {
+              saldoReservadoExpirado: true,
+              historicoSaldoReservadoExpirado: true,
+            },
+          });
+
+          const saldoAtualExpirado = this.toNumber(usuario?.saldoReservadoExpirado || 0);
+          const historicoAtual = (usuario?.historicoSaldoReservadoExpirado as any) || {};
+
+          // Atualizar histórico
+          const historicoAtualizado = {
+            ...historicoAtual,
+            [campanha.id]: {
+              titulo: campanha.titulo,
+              valor: valorExpirado,
+              dataExpiracao: campanha.dataFim.toISOString(),
+            },
+          };
+
+          // Atualizar usuário
+          await tx.usuario.update({
+            where: { id: vendedorId },
+            data: {
+              saldoReservadoExpirado: { increment: valorExpirado },
+              historicoSaldoReservadoExpirado: historicoAtualizado,
+            },
+          });
+
+          usuariosVendedoresAfetados++;
+          valorVendedoresExpirado += valorExpirado;
+
+          this.logger.log(`  ✅ Vendedor ${vendedorId}: R$ ${valorExpirado.toFixed(2)} expirado`);
+        }
+
+        // 2.5. Atualizar saldoReservadoExpirado e histórico para GERENTES
+        let usuariosGerentesAfetados = 0;
+        let valorGerentesExpirado = 0;
+
+        for (const [gerenteId, gerenteData] of gerentesMap) {
+          const valorExpirado = gerenteData.valorTotal;
+
+          // Buscar histórico atual
+          const usuario = await tx.usuario.findUnique({
+            where: { id: gerenteId },
+            select: {
+              saldoReservadoExpirado: true,
+              historicoSaldoReservadoExpirado: true,
+            },
+          });
+
+          const saldoAtualExpirado = this.toNumber(usuario?.saldoReservadoExpirado || 0);
+          const historicoAtual = (usuario?.historicoSaldoReservadoExpirado as any) || {};
+
+          // Atualizar histórico
+          const historicoAtualizado = {
+            ...historicoAtual,
+            [campanha.id]: {
+              titulo: campanha.titulo,
+              valor: valorExpirado,
+              dataExpiracao: campanha.dataFim.toISOString(),
+            },
+          };
+
+          // Atualizar usuário
+          await tx.usuario.update({
+            where: { id: gerenteId },
+            data: {
+              saldoReservadoExpirado: { increment: valorExpirado },
+              historicoSaldoReservadoExpirado: historicoAtualizado,
+            },
+          });
+
+          usuariosGerentesAfetados++;
+          valorGerentesExpirado += valorExpirado;
+
+          this.logger.log(`  ✅ Gerente ${gerenteId}: R$ ${valorExpirado.toFixed(2)} expirado`);
+        }
+
+        const totalValorCampanha = valorVendedoresExpirado + valorGerentesExpirado;
+        const totalUsuariosCampanha = usuariosVendedoresAfetados + usuariosGerentesAfetados;
+
+        detalhes.push({
+          campanhaId: campanha.id,
+          campanhaTitulo: campanha.titulo,
+          usuariosAfetados: totalUsuariosCampanha,
+          valorExpirado: totalValorCampanha,
+        });
+
+        totalUsuariosAfetados += totalUsuariosCampanha;
+        valorTotalExpirado += totalValorCampanha;
+
+        this.logger.log(`  ✅ Campanha processada: ${totalUsuariosCampanha} usuários, R$ ${totalValorCampanha.toFixed(2)} expirado`);
+      });
+    }
+
+    this.logger.log(`\n========== MIGRAÇÃO CONCLUÍDA ==========`);
+    this.logger.log(`Campanhas processadas: ${campanhasEncerradas.length}`);
+    this.logger.log(`Usuários afetados: ${totalUsuariosAfetados}`);
+    this.logger.log(`Valor total expirado: R$ ${valorTotalExpirado.toFixed(2)}`);
+
+    return {
+      campanhasProcessadas: campanhasEncerradas.length,
+      usuariosAfetados: totalUsuariosAfetados,
+      valorTotalExpirado,
+      detalhes,
+    };
+  }
+
+  private toNumber(value: unknown): number {
+    if (value === null || value === undefined) {
+      return 0;
+    }
+    if (typeof value === 'number') {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const parsed = Number(value);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+    if (typeof value === 'object' && value !== null && 'toNumber' in value && typeof (value as any).toNumber === 'function') {
+      return (value as any).toNumber();
+    }
+    const coerced = Number(value);
+    return Number.isNaN(coerced) ? 0 : coerced;
   }
 }

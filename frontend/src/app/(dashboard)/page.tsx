@@ -24,14 +24,20 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useAuth } from "@/contexts/ContextoAutenticacao";
-import { KpisAdmin } from "@/components/dashboard/KpisAdmin";
-import { KpisGerente } from "@/components/dashboard/KpisGerente";
 import { SaldoCard } from "@/components/dashboard/vendedor/saldo-card";
 import { CampanhasAtivasCarousel } from "@/components/dashboard/vendedor/campanhas-ativas-carousel";
 import { FeedDeAtividades } from "@/components/dashboard/vendedor/feed-de-atividades";
 import api from "@/lib/axios";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { getSaudacao, getSubsaudacao } from "@/lib/utils";
+import type { DashboardAdminCompleto } from "@/types/dashboard-admin";
+import { FinanceiroHeroCard } from "@/components/dashboard/admin/financeiro-hero-card";
+import { KpisExpandidos } from "@/components/dashboard/admin/kpis-expandidos";
+import { ValidacaoStatsCard } from "@/components/dashboard/admin/validacao-stats-card";
+import { TopCampanhasCard } from "@/components/dashboard/admin/top-campanhas-card";
+import { AtividadesRecentCard } from "@/components/dashboard/admin/atividades-recentes-card";
+import { DistribuicoesChart } from "@/components/dashboard/admin/distribuicoes-chart";
 
 /**
  * Função 'fetcher' para o SWR usar com o Axios.
@@ -45,36 +51,59 @@ const fetcher = (url: string) =>
   });
 
 /**
- * Componente Skeleton para estado de carregamento.
+ * Componente Skeleton para estado de carregamento (Mobile-First).
  */
 const SkeletonKpis = () => (
-  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+  <div className="grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-4">
     {[...Array(4)].map((_, i) => (
       <div
         key={i}
         className="bg-card/70 backdrop-blur-lg border border-border/20 
-                   rounded-2xl p-6 shadow-lg shadow-black/5 animate-pulse"
+                   rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg shadow-black/5 animate-pulse"
       >
-        <div className="flex items-center justify-between mb-4">
-          <div className="h-4 bg-muted-foreground/20 rounded-md w-3/4"></div>
-          <div className="h-9 w-9 bg-muted-foreground/20 rounded-full"></div>
+        <div className="flex items-center justify-between mb-3 sm:mb-4">
+          <div className="h-3 sm:h-4 bg-muted-foreground/20 rounded-md w-3/4"></div>
+          <div className="h-8 w-8 sm:h-9 sm:w-9 bg-muted-foreground/20 rounded-full"></div>
         </div>
-        <div className="h-10 bg-muted-foreground/20 rounded-md w-1/2"></div>
-        <div className="h-3 bg-muted-foreground/20 rounded-md w-full mt-3"></div>
+        <div className="h-8 sm:h-10 bg-muted-foreground/20 rounded-md w-1/2"></div>
+        <div className="h-2 sm:h-3 bg-muted-foreground/20 rounded-md w-full mt-2 sm:mt-3"></div>
       </div>
     ))}
   </div>
 );
 
 /**
- * Skeleton para Dashboard Vendedor Completo
+ * Skeleton para Dashboard Vendedor Completo (Mobile-First).
  */
 const SkeletonDashboardVendedor = () => (
-  <div className="space-y-6">
-    <div className="h-64 bg-card/50 rounded-3xl animate-pulse" />
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 h-96 bg-card/50 rounded-3xl animate-pulse" />
-      <div className="h-96 bg-card/50 rounded-3xl animate-pulse" />
+  <div className="space-y-4 sm:space-y-6">
+    <div className="h-48 sm:h-64 bg-card/50 rounded-2xl sm:rounded-3xl animate-pulse" />
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+      <div className="lg:col-span-2 h-80 sm:h-96 bg-card/50 rounded-2xl sm:rounded-3xl animate-pulse" />
+      <div className="h-80 sm:h-96 bg-card/50 rounded-2xl sm:rounded-3xl animate-pulse" />
+    </div>
+  </div>
+);
+
+/**
+ * Skeleton para Dashboard Admin Completo (Mobile-First).
+ */
+const SkeletonDashboardAdmin = () => (
+  <div className="space-y-4 sm:space-y-6">
+    {/* Hero Card */}
+    <div className="h-48 sm:h-64 bg-card/50 rounded-2xl sm:rounded-3xl animate-pulse" />
+    
+    {/* KPIs Grid */}
+    <div className="grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {[...Array(8)].map((_, i) => (
+        <div key={i} className="h-32 sm:h-36 bg-card/50 rounded-xl sm:rounded-2xl animate-pulse" />
+      ))}
+    </div>
+
+    {/* Charts */}
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      <div className="h-64 sm:h-80 bg-card/50 rounded-xl sm:rounded-2xl animate-pulse" />
+      <div className="h-64 sm:h-80 bg-card/50 rounded-xl sm:rounded-2xl animate-pulse" />
     </div>
   </div>
 );
@@ -105,13 +134,12 @@ export default function DashboardPage() {
   }
 
   /**
-   * Hook de busca de dados (SWR) - KPIs Básicos
-   * Só ADMIN pode chegar aqui, pois GERENTE é redirecionado antes
+   * Hook de busca de dados (SWR) - Dashboard Completo Admin
    */
-  const { data: dadosKpis, error: erroKpis } = useSWR(
-    usuario?.papel === "ADMIN" ? "/dashboard/kpis" : null,
+  const { data: dashboardAdminCompleto, error: erroAdmin } = useSWR<DashboardAdminCompleto>(
+    usuario?.papel === "ADMIN" ? "/dashboard/admin/completo" : null,
     fetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 } // Atualizar a cada 2 minutos
   );
 
   /**
@@ -127,19 +155,19 @@ export default function DashboardPage() {
    * Renderiza o dashboard específico por papel
    */
   const renderizarDashboard = () => {
-    // 1. Estado de Erro
-    if (erroKpis || erroDashboard) {
+    // 1. Estado de Erro (Mobile-First)
+    if (erroAdmin || erroDashboard) {
       return (
         <div
           className="bg-destructive/10 border border-destructive/30 
-                     text-destructive p-4 rounded-xl flex 
-                     items-center gap-3"
+                     text-destructive p-3 sm:p-4 rounded-lg sm:rounded-xl flex 
+                     items-start sm:items-center gap-2 sm:gap-3"
         >
-          <AlertTriangle className="w-5 h-5" />
-          <div>
-            <h4 className="font-semibold">Erro ao carregar dados</h4>
-            <p className="text-sm">
-              {(erroKpis || erroDashboard)?.message || "Erro desconhecido"}
+          <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 mt-0.5 sm:mt-0" />
+          <div className="flex-1 min-w-0">
+            <h4 className="text-sm sm:text-base font-semibold">Erro ao carregar dados</h4>
+            <p className="text-xs sm:text-sm mt-0.5">
+              {(erroAdmin || erroDashboard)?.message || "Erro desconhecido"}
             </p>
           </div>
         </div>
@@ -147,12 +175,15 @@ export default function DashboardPage() {
     }
 
     // 2. Estado de Carregamento
-    const carregandoAdmin = usuario?.papel === "ADMIN" && !dadosKpis;
+    const carregandoAdmin = usuario?.papel === "ADMIN" && !dashboardAdminCompleto;
     const carregandoVendedor = usuario?.papel === "VENDEDOR" && !dashboardCompleto;
 
     if (!usuario || carregandoAdmin || carregandoVendedor) {
       if (usuario?.papel === "VENDEDOR") {
         return <SkeletonDashboardVendedor />;
+      }
+      if (usuario?.papel === "ADMIN") {
+        return <SkeletonDashboardAdmin />;
       }
       return <SkeletonKpis />;
     }
@@ -160,11 +191,38 @@ export default function DashboardPage() {
     // 3. Renderização por Papel
     switch (usuario.papel) {
       case "ADMIN":
-        return <KpisAdmin dados={dadosKpis} />;
-      case "VENDEDOR":
-        // Dashboard Premium para Vendedor
+        // Dashboard Completo para Admin
+        if (!dashboardAdminCompleto) {
+          return <SkeletonDashboardAdmin />;
+        }
         return (
-          <div className="space-y-8">
+          <div className="space-y-4 sm:space-y-6 md:space-y-8">
+            {/* Financeiro Hero Card */}
+            <FinanceiroHeroCard financeiro={dashboardAdminCompleto.kpis.financeiro} />
+
+            {/* KPIs Expandidos */}
+            <KpisExpandidos kpis={dashboardAdminCompleto.kpis} />
+
+            {/* Estatísticas de Validação */}
+            <ValidacaoStatsCard validacao={dashboardAdminCompleto.validacao} />
+
+            {/* Top Campanhas e Atividades Recentes */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+              <TopCampanhasCard topCampanhas={dashboardAdminCompleto.topCampanhas} />
+              <AtividadesRecentCard atividades={dashboardAdminCompleto.atividades} />
+            </div>
+
+            {/* Distribuições */}
+            <DistribuicoesChart distribuicoes={dashboardAdminCompleto.distribuicoes} />
+          </div>
+        );
+      case "VENDEDOR":
+        // Dashboard Premium para Vendedor (Mobile-First)
+        if (!dashboardCompleto) {
+          return <SkeletonDashboardVendedor />;
+        }
+        return (
+          <div className="space-y-4 sm:space-y-6 md:space-y-8">
             {/* Saldo Card - Destaque */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -205,39 +263,10 @@ export default function DashboardPage() {
     }
   };
 
-  /**
-   * Obtém a saudação com base no nome do usuário.
-   */
-  const getSaudacao = () => {
-    if (!usuario) return "Carregando...";
-    
-    const hora = new Date().getHours();
-    let periodo = "Bom dia";
-    if (hora >= 12 && hora < 18) periodo = "Boa tarde";
-    if (hora >= 18) periodo = "Boa noite";
-
-    const primeiroNome = usuario.nome.split(" ")[0];
-    return `${periodo}, ${primeiroNome}!`;
-  };
-
-  const getSubsaudacao = () => {
-    if (!usuario) return "Aguarde enquanto buscamos suas informações...";
-    
-    switch (usuario.papel) {
-      case "VENDEDOR":
-        return "Aqui está o resumo completo das suas atividades e metas.";
-      case "GERENTE":
-        return "Acompanhe o desempenho da sua equipe em tempo real.";
-      case "ADMIN":
-        return "Visão geral do sistema e métricas administrativas.";
-      default:
-        return "";
-    }
-  };
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
-      {/* Cabeçalho com Animação */}
+    <div className="flex-1 space-y-4 sm:space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6">
+      {/* Cabeçalho com Animação (Mobile-First) */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -245,11 +274,13 @@ export default function DashboardPage() {
         className="flex items-center justify-between space-y-2"
       >
         <div>
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r 
-                       from-primary to-primary/60 bg-clip-text text-transparent">
-            {getSaudacao()}
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight bg-gradient-to-r 
+                       from-primary to-primary/60 bg-clip-text text-transparent whitespace-nowrap">
+            {getSaudacao(usuario?.nome)}
           </h2>
-          <p className="text-muted-foreground mt-1">{getSubsaudacao()}</p>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1 whitespace-nowrap">
+            {getSubsaudacao(usuario?.papel)}
+          </p>
         </div>
       </motion.div>
 

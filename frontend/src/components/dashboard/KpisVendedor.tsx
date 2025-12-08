@@ -69,7 +69,7 @@ export function KpisVendedor({ dados }: KpisVendedorProps) {
       variants={containerVariantes}
       initial="oculto"
       animate="visivel"
-      className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-5"
+      className="grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-5"
     >
       <KpiCard
         titulo="Posição no Ranking"

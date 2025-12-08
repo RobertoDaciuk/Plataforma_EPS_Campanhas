@@ -176,7 +176,7 @@ export default function Step1DadosBasicos({ state, setState, modoEdicao = false 
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
-      className="space-y-5"
+      className="space-y-3 sm:space-y-4"
     >
       {/* Header removido conforme solicitação */}
 
@@ -197,20 +197,20 @@ export default function Step1DadosBasicos({ state, setState, modoEdicao = false 
       )}
 
       {/* SEÇÃO 1: DADOS BÁSICOS */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-4">
-        <div className="flex items-center gap-3 pb-3 border-b border-gray-200 dark:border-gray-700">
-          <div className="p-2 bg-emerald-500/10 rounded-lg">
-            <FileText className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+      <div className="bg-white dark:bg-gray-800 rounded-lg sm:rounded-xl p-4 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3 sm:space-y-4">
+        <div className="flex items-center gap-2 sm:gap-3 pb-2 sm:pb-3 border-b border-gray-200 dark:border-gray-700">
+          <div className="p-1.5 sm:p-2 bg-emerald-500/10 rounded-lg flex-shrink-0">
+            <FileText className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div>
-            <h4 className="font-bold text-lg text-gray-900 dark:text-white">Informações da Campanha</h4>
+          <div className="min-w-0">
+            <h4 className="font-bold text-base sm:text-lg text-gray-900 dark:text-white">Informações da Campanha</h4>
             <p className="text-xs text-gray-600 dark:text-gray-400">Dados que identificam sua campanha</p>
           </div>
         </div>
 
         {/* Título */}
-        <div className="space-y-1.5">
-          <label className="block text-sm font-semibold text-gray-900 dark:text-white">
+        <div className="space-y-1">
+          <label className="block text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
             Título da Campanha *
           </label>
           <input
@@ -218,18 +218,18 @@ export default function Step1DadosBasicos({ state, setState, modoEdicao = false 
             value={state.titulo}
             onChange={(e) => setState({ ...state, titulo: e.target.value })}
             placeholder="Ex: Verão Transitions"
-            className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white placeholder:text-gray-400 transition-all"
+            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base text-gray-900 dark:text-white placeholder:text-gray-400 transition-all"
             required
           />
           <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
-            <Info className="w-3 h-3" />
-            Use um nome claro que indique o objetivo e período
+            <Info className="w-3 h-3 flex-shrink-0" />
+            <span className="truncate">Use um nome claro que indique o objetivo e período</span>
           </p>
         </div>
 
         {/* Descrição */}
-        <div className="space-y-1.5">
-          <label className="block text-sm font-semibold text-gray-900 dark:text-white">
+        <div className="space-y-1">
+          <label className="block text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
             Descrição *
           </label>
           <textarea
@@ -237,52 +237,52 @@ export default function Step1DadosBasicos({ state, setState, modoEdicao = false 
             onChange={(e) => setState({ ...state, descricao: e.target.value })}
             placeholder="Ex: Campanha focada em lentes transitions. Meta: aumentar vendas em 30%..."
             rows={3}
-            className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white placeholder:text-gray-400 resize-none transition-all"
+            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base text-gray-900 dark:text-white placeholder:text-gray-400 resize-none transition-all"
             required
           />
         </div>
 
         {/* Datas */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-500" />
-              Data de Início *
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <div className="space-y-1">
+            <label className="block text-xs sm:text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 flex-shrink-0" />
+              <span>Data de Início *</span>
             </label>
             <input
               type="date"
               value={state.dataInicio}
               onChange={(e) => setState({ ...state, dataInicio: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white transition-all"
+              className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base text-gray-900 dark:text-white transition-all"
               required
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-500" />
-              Data de Término *
+          <div className="space-y-1">
+            <label className="block text-xs sm:text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 flex-shrink-0" />
+              <span>Data de Término *</span>
             </label>
             <input
               type="date"
               value={state.dataFim}
               onChange={(e) => setState({ ...state, dataFim: e.target.value })}
               min={state.dataInicio}
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white transition-all"
+              className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base text-gray-900 dark:text-white transition-all"
               required
             />
           </div>
         </div>
 
         {/* Datas e Tipo de Pedido - OTIMIZADO */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-sm font-semibold text-gray-900 dark:text-white">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <div className="space-y-1">
+            <label className="block text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
               Aceita apenas números de pedidos: *
             </label>
             <select
               value={state.tipoPedido}
               onChange={(e) => setState({ ...state, tipoPedido: e.target.value as any })}
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white transition-all"
+              className="w-full px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base text-gray-900 dark:text-white transition-all"
               required
             >
               <option value="" disabled>Selecione...</option>
@@ -292,8 +292,8 @@ export default function Step1DadosBasicos({ state, setState, modoEdicao = false 
               <option value="ENVELOPE_OTICA">Envelope da Ótica</option>
             </select>
             <p className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1">
-              <AlertCircle className="w-3 h-3" />
-              Obrigatório
+              <AlertCircle className="w-3 h-3 flex-shrink-0" />
+              <span>Obrigatório</span>
             </p>
           </div>
 

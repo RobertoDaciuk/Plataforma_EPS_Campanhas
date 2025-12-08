@@ -1,3 +1,14 @@
+/**
+ * TODO: DEPRECATED - Review
+ * 
+ * Esta página parece ser código legado duplicado.
+ * O dashboard principal em `/(dashboard)/page.tsx` já trata Admin corretamente usando SWR.
+ * 
+ * Verificar se há rotas apontando para `/admin` antes de remover.
+ * Se não houver referências, considerar remover este arquivo para evitar confusão.
+ * 
+ * @deprecated Use `/(dashboard)/page.tsx` instead
+ */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -9,6 +20,7 @@ import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 
 // Componentes de KPIs (exports nomeados)
+// TODO: KpisVendedor importado mas nunca usado aqui (Admin não deveria ver KPIs de Vendedor)
 import { KpisVendedor } from "@/components/dashboard/KpisVendedor";
 import { KpisGerente } from "@/components/dashboard/KpisGerente";
 import { KpisAdmin } from "@/components/dashboard/KpisAdmin";

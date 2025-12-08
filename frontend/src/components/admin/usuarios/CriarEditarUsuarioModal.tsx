@@ -23,8 +23,11 @@
 import { useState, useEffect, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X, Loader2, User, Shield, Building2, UserCog } from 'lucide-react';
+import { motion } from 'framer-motion';
 import api from '@/lib/axios';
 import toast from 'react-hot-toast';
+import { converterParaBR } from '@/lib/timezone';
+import { format } from 'date-fns';
 
 // ============================================================================
 // INTERFACES
@@ -103,7 +106,7 @@ const cleanNumbers = (value: string): string => {
 };
 
 /**
- * Formata data ISO para formato de input date (YYYY-MM-DD)
+ * Formata data ISO (UTC) para formato de input date (YYYY-MM-DD) no timezone de São Paulo
  */
 const formatDateForInput = (dateString: string | null | undefined): string => {
   if (!dateString) return '';
@@ -113,12 +116,10 @@ const formatDateForInput = (dateString: string | null | undefined): string => {
     return dateString;
   }
   
-  // Se está no formato ISO completo, extrai apenas a data
+  // Se está no formato ISO completo (UTC), converte para São Paulo e formata
   try {
-    const date = new Date(dateString);
-    if (!isNaN(date.getTime())) {
-      return date.toISOString().split('T')[0];
-    }
+    const dateBR = converterParaBR(dateString);
+    return format(dateBR, 'yyyy-MM-dd');
   } catch (error) {
     console.error('Erro ao formatar data:', error);
   }
@@ -355,11 +356,11 @@ export default function CriarEditarUsuarioModal({
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm" />
         </Transition.Child>
 
         {/* Container do Modal */}
-        <div className="fixed inset-0 overflow-y-auto">
+        <div className="fixed inset-0 overflow-y-auto z-50">
           <div className="flex min-h-full items-center justify-center p-4">
             <Transition.Child
               as={Fragment}
@@ -370,14 +371,14 @@ export default function CriarEditarUsuarioModal({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-3xl transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all">
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-200 bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-5">
+              <Dialog.Panel className="w-full max-w-4xl max-h-[90vh] transform overflow-hidden rounded-2xl bg-card border-2 border-border/50 shadow-2xl backdrop-blur-xl transition-all flex flex-col">
+                {/* Header Premium */}
+                <div className="flex items-center justify-between border-b-2 border-border/50 bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5 px-6 py-5">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-full bg-white/20 p-2">
-                      <User className="h-6 w-6 text-white" />
+                    <div className="rounded-xl bg-primary/20 p-2.5 backdrop-blur-sm">
+                      <User className="h-6 w-6 text-primary" />
                     </div>
-                    <Dialog.Title className="text-xl font-bold text-white">
+                    <Dialog.Title className="text-xl font-bold text-foreground">
                       {isEditMode ? 'Editar Usuário' : 'Novo Usuário'}
                     </Dialog.Title>
                   </div>
@@ -385,38 +386,44 @@ export default function CriarEditarUsuarioModal({
                     type="button"
                     onClick={handleClose}
                     disabled={isLoading}
-                    className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white disabled:opacity-50"
+                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
                 {/* Body */}
-                <form onSubmit={handleSubmit} className="p-6">
+                <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1">
                   {isFetchingData ? (
                     <div className="flex items-center justify-center py-12">
-                      <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
-                      <span className="ml-3 text-gray-600">Carregando...</span>
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      <span className="ml-3 text-muted-foreground">Carregando...</span>
                     </div>
                   ) : (
                     <div className="space-y-6">
                       {/* Erro Geral */}
                       {erro && (
-                        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+                        <motion.div 
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive"
+                        >
                           {erro}
-                        </div>
+                        </motion.div>
                       )}
 
                       {/* Informações Básicas */}
                       <div>
-                        <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <User className="h-4 w-4 text-indigo-600" />
+                        <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                          <div className="p-1.5 rounded-lg bg-primary/10">
+                            <User className="h-4 w-4 text-primary" />
+                          </div>
                           Informações Básicas
                         </h3>
                         <div className="space-y-4">
                           {/* Nome */}
                           <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            <label className="block text-sm font-semibold text-foreground mb-2">
                               Nome Completo *
                             </label>
                             <input
@@ -425,14 +432,14 @@ export default function CriarEditarUsuarioModal({
                               onChange={(e) => setNome(e.target.value)}
                               placeholder="Ex: João Silva"
                               disabled={isLoading}
-                              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                              className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                             />
                           </div>
 
                           {/* Grid: Email e CPF */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                              <label className="block text-sm font-semibold text-foreground mb-2">
                                 Email *
                               </label>
                               <input
@@ -441,11 +448,11 @@ export default function CriarEditarUsuarioModal({
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="joao@email.com"
                                 disabled={isLoading}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                                className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                               />
                             </div>
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                              <label className="block text-sm font-semibold text-foreground mb-2">
                                 CPF
                               </label>
                               <input
@@ -455,7 +462,7 @@ export default function CriarEditarUsuarioModal({
                                 placeholder="000.000.000-00"
                                 maxLength={14}
                                 disabled={isLoading}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                                className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                               />
                             </div>
                           </div>
@@ -463,7 +470,7 @@ export default function CriarEditarUsuarioModal({
                           {/* Grid: WhatsApp e Data Nascimento */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                              <label className="block text-sm font-semibold text-foreground mb-2">
                                 WhatsApp
                               </label>
                               <input
@@ -473,11 +480,11 @@ export default function CriarEditarUsuarioModal({
                                 placeholder="(11) 98765-4321"
                                 maxLength={15}
                                 disabled={isLoading}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                                className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                               />
                             </div>
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                              <label className="block text-sm font-semibold text-foreground mb-2">
                                 Data de Nascimento
                               </label>
                               <input
@@ -485,9 +492,9 @@ export default function CriarEditarUsuarioModal({
                                 value={dataNascimento}
                                 onChange={(e) => setDataNascimento(e.target.value)}
                                 disabled={isLoading}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                                className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                               />
-                              <p className="mt-1 text-xs text-gray-500">
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 Obrigatório para gerentes e vendedores
                               </p>
                             </div>
@@ -496,22 +503,24 @@ export default function CriarEditarUsuarioModal({
                       </div>
 
                       {/* Permissões e Status */}
-                      <div className="border-t border-gray-200 pt-6">
-                        <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <Shield className="h-4 w-4 text-indigo-600" />
+                      <div className="border-t border-border/50 pt-6">
+                        <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                          <div className="p-1.5 rounded-lg bg-primary/10">
+                            <Shield className="h-4 w-4 text-primary" />
+                          </div>
                           Permissões e Status
                         </h3>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {/* Papel */}
                           <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            <label className="block text-sm font-semibold text-foreground mb-2">
                               Papel *
                             </label>
                             <select
                               value={papel}
                               onChange={(e) => setPapel(e.target.value as any)}
                               disabled={isLoading}
-                              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                              className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                             >
                               <option value="ADMIN">Admin</option>
                               <option value="GERENTE">Gerente</option>
@@ -521,14 +530,14 @@ export default function CriarEditarUsuarioModal({
 
                           {/* Status */}
                           <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            <label className="block text-sm font-semibold text-foreground mb-2">
                               Status *
                             </label>
                             <select
                               value={status}
                               onChange={(e) => setStatus(e.target.value as any)}
                               disabled={isLoading}
-                              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                              className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                             >
                               <option value="PENDENTE">Pendente</option>
                               <option value="ATIVO">Ativo</option>
@@ -540,15 +549,17 @@ export default function CriarEditarUsuarioModal({
 
                       {/* Vinculações (esconder para ADMIN) */}
                       {papel !== 'ADMIN' && (
-                        <div className="border-t border-gray-200 pt-6">
-                          <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Building2 className="h-4 w-4 text-indigo-600" />
+                        <div className="border-t border-border/50 pt-6">
+                          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                            <div className="p-1.5 rounded-lg bg-primary/10">
+                              <Building2 className="h-4 w-4 text-primary" />
+                            </div>
                             Vinculações
                           </h3>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {/* Ótica */}
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                              <label className="block text-sm font-semibold text-foreground mb-2">
                                 Ótica {papel === 'GERENTE' || papel === 'VENDEDOR' ? '*' : ''}
                               </label>
                               <select
@@ -566,7 +577,7 @@ export default function CriarEditarUsuarioModal({
                                   }
                                 }}
                                 disabled={isLoading}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                                className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                               >
                                 <option value="">Selecione uma ótica</option>
                                 {listaOticas.map((otica) => (
@@ -580,14 +591,14 @@ export default function CriarEditarUsuarioModal({
                             {/* Gerente (apenas para VENDEDOR) */}
                             {papel === 'VENDEDOR' && (
                               <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                <label className="block text-sm font-semibold text-foreground mb-2">
                                   Gerente
                                 </label>
                                 <select
                                   value={gerenteId}
                                   onChange={(e) => setGerenteId(e.target.value)}
                                   disabled={isLoading}
-                                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all"
+                                  className="w-full rounded-lg bg-background/60 dark:bg-background/40 border-2 border-border/50 px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary disabled:bg-muted disabled:cursor-not-allowed transition-all"
                                 >
                                   <option value="">Nenhum gerente</option>
                                   {listaGerentes.map((gerente) => (
@@ -605,19 +616,19 @@ export default function CriarEditarUsuarioModal({
                   )}
 
                   {/* Footer */}
-                  <div className="mt-8 flex flex-col-reverse sm:flex-row gap-3 justify-end border-t border-gray-200 pt-6">
+                  <div className="mt-8 flex flex-col-reverse sm:flex-row gap-3 justify-end border-t border-border/50 pt-6">
                     <button
                       type="button"
                       onClick={handleClose}
                       disabled={isLoading}
-                      className="px-5 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-5 py-2.5 rounded-lg border-2 border-border text-sm font-semibold text-foreground hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Cancelar
                     </button>
                     <button
                       type="submit"
                       disabled={isLoading || isFetchingData}
-                      className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-semibold hover:from-indigo-700 hover:to-purple-700 shadow-lg shadow-indigo-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-primary to-primary-light text-primary-foreground text-sm font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
                       {isLoading ? 'Salvando...' : isEditMode ? 'Atualizar' : 'Criar'}
@@ -651,7 +662,7 @@ export default function CriarEditarUsuarioModal({
                 leaveFrom="opacity-100"
                 leaveTo="opacity-0"
               >
-                <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" />
+                <div className="fixed inset-0 bg-black/70 dark:bg-black/90 backdrop-blur-sm" />
               </Transition.Child>
 
               <div className="fixed inset-0 overflow-y-auto">
@@ -665,13 +676,13 @@ export default function CriarEditarUsuarioModal({
                     leaveFrom="opacity-100 scale-100"
                     leaveTo="opacity-0 scale-95"
                   >
-                    <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all">
-                      {/* Header */}
-                      <div className="bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-5">
-                        <Dialog.Title className="text-xl font-bold text-white">
+                    <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-card border-2 border-border/50 shadow-2xl backdrop-blur-xl transition-all">
+                      {/* Header Premium */}
+                      <div className="bg-gradient-to-br from-success/20 via-success/10 to-success/5 border-b-2 border-border/50 px-6 py-5">
+                        <Dialog.Title className="text-xl font-bold text-foreground">
                           Token de Primeiro Acesso Gerado
                         </Dialog.Title>
-                        <p className="mt-2 text-sm text-green-100">
+                        <p className="mt-2 text-sm text-muted-foreground">
                           Envie este token para o usuário. Válido por 7 dias.
                         </p>
                       </div>
@@ -679,12 +690,12 @@ export default function CriarEditarUsuarioModal({
                       {/* Body */}
                       <div className="p-6 space-y-4">
                         {/* Token Display */}
-                        <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
-                          <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
+                        <div className="glass rounded-lg border-2 border-border/50 p-4">
+                          <label className="block text-xs font-semibold text-foreground uppercase tracking-wide mb-2">
                             Token
                           </label>
                           <div className="flex items-center gap-2">
-                            <code className="flex-1 bg-white rounded border border-gray-300 px-3 py-2 text-sm font-mono text-gray-800 break-all">
+                            <code className="flex-1 bg-background/60 dark:bg-background/40 rounded border-2 border-border/50 px-3 py-2 text-sm font-mono text-foreground break-all">
                               {tokenGerado}
                             </code>
                             <button
@@ -693,7 +704,7 @@ export default function CriarEditarUsuarioModal({
                                 navigator.clipboard.writeText(tokenGerado);
                                 toast.success('Token copiado!');
                               }}
-                              className="flex-shrink-0 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors"
+                              className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-primary to-primary-light text-primary-foreground rounded-lg text-sm font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all"
                             >
                               Copiar
                             </button>
@@ -701,8 +712,8 @@ export default function CriarEditarUsuarioModal({
                         </div>
 
                         {/* Info Alert */}
-                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                          <p className="text-sm text-amber-800">
+                        <div className="bg-warning/10 border border-warning/20 rounded-lg p-4">
+                          <p className="text-sm text-warning">
                             <strong>Importante:</strong> O usuário deve acessar a página de
                             redefinição de senha e usar este token para criar sua senha
                             permanente. O token expira em 7 dias.
@@ -711,7 +722,7 @@ export default function CriarEditarUsuarioModal({
                       </div>
 
                       {/* Footer */}
-                      <div className="bg-gray-50 px-6 py-4 flex justify-end">
+                      <div className="bg-muted/30 px-6 py-4 flex justify-end border-t border-border/50">
                         <button
                           type="button"
                           onClick={() => {
@@ -720,7 +731,7 @@ export default function CriarEditarUsuarioModal({
                             onSuccess();
                             handleClose();
                           }}
-                          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-green-600 to-emerald-600 text-white text-sm font-semibold hover:from-green-700 hover:to-emerald-700 transition-all"
+                          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-success to-success/80 text-primary-foreground text-sm font-semibold shadow-lg shadow-success/30 hover:shadow-success/50 transition-all"
                         >
                           Entendido
                         </button>

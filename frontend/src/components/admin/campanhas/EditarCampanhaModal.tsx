@@ -27,6 +27,8 @@ import { Dialog, Transition } from '@headlessui/react';
 import { X, Loader2, Trophy, Calendar, Target } from 'lucide-react';
 import api from '@/lib/axios';
 import toast from 'react-hot-toast';
+import { converterParaBR } from '@/lib/timezone';
+import { format } from 'date-fns';
 
 // ============================================================================
 // INTERFACES
@@ -83,9 +85,11 @@ export default function EditarCampanhaModal({
       setTitulo(campanhaToEdit.titulo);
       setDescricao(campanhaToEdit.descricao);
 
-      // Converter ISO para YYYY-MM-DD (formato do input date)
-      const dataInicioFormatted = campanhaToEdit.dataInicio.split('T')[0];
-      const dataFimFormatted = campanhaToEdit.dataFim.split('T')[0];
+      // Converter ISO (UTC) para YYYY-MM-DD no timezone de São Paulo (formato do input date)
+      const dataInicioBR = converterParaBR(campanhaToEdit.dataInicio);
+      const dataFimBR = converterParaBR(campanhaToEdit.dataFim);
+      const dataInicioFormatted = format(dataInicioBR, 'yyyy-MM-dd');
+      const dataFimFormatted = format(dataFimBR, 'yyyy-MM-dd');
 
       setDataInicio(dataInicioFormatted);
       setDataFim(dataFimFormatted);

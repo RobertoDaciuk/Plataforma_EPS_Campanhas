@@ -32,16 +32,16 @@ const fetcher = (url: string) =>
   api.get<DashboardGerenteCompleto>(url).then((res) => res.data);
 
 /**
- * Skeleton de Carregamento
+ * Skeleton de Carregamento (Mobile-First)
  */
 const SkeletonDashboard = () => (
-  <div className="space-y-6">
-    <div className="h-64 bg-card/50 rounded-3xl animate-pulse" />
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="h-80 bg-card/50 rounded-2xl animate-pulse" />
-      <div className="h-80 bg-card/50 rounded-2xl animate-pulse" />
+  <div className="space-y-4 sm:space-y-6">
+    <div className="h-48 sm:h-64 bg-card/50 rounded-2xl sm:rounded-3xl animate-pulse" />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      <div className="h-64 sm:h-80 bg-card/50 rounded-xl sm:rounded-2xl animate-pulse" />
+      <div className="h-64 sm:h-80 bg-card/50 rounded-xl sm:rounded-2xl animate-pulse" />
     </div>
-    <div className="h-48 bg-card/50 rounded-2xl animate-pulse" />
+    <div className="h-40 sm:h-48 bg-card/50 rounded-xl sm:rounded-2xl animate-pulse" />
   </div>
 );
 
@@ -109,20 +109,20 @@ export default function DashboardGerentePage() {
   }
 
   return (
-    <div className="space-y-8 p-4 md:p-8">
-      {/* Header */}
+    <div className="space-y-4 sm:space-y-6 md:space-y-8 p-4 sm:p-6 md:p-8">
+      {/* Header (Mobile-First) */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="space-y-4"
+        className="space-y-2 sm:space-y-4"
       >
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent whitespace-nowrap">
             Dashboard do Gerente
           </h1>
         </div>
-        <p className="text-muted-foreground">
+        <p className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
           Visão completa da performance da sua equipe.
         </p>
       </motion.div>
@@ -135,7 +135,7 @@ export default function DashboardGerentePage() {
 
       {/* Dashboard Completo */}
       {data && (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {/* 1. HERO SECTION - Comissão */}
           <ComissaoHeroCard comissao={data.comissao} />
 
@@ -150,28 +150,28 @@ export default function DashboardGerentePage() {
           {/* 4. PIPELINE DE VENDAS */}
           <PipelineVendasCard pipeline={data.pipeline} />
 
-          {/* 5. QUICK STATS - Overview */}
+          {/* 5. QUICK STATS - Overview (Mobile-First) */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
-            className="grid grid-cols-2 md:grid-cols-4 gap-4"
+            className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4"
           >
-            <div className="rounded-xl border border-border/30 bg-card/60 p-4 text-center">
-              <p className="text-3xl font-bold text-foreground">{data.overview.totalVendedores}</p>
-              <p className="text-sm text-muted-foreground mt-1">Total de Vendedores</p>
+            <div className="rounded-lg sm:rounded-xl border border-border/30 bg-card/60 p-3 sm:p-4 text-center">
+              <p className="text-2xl sm:text-3xl font-bold text-foreground">{data.overview.totalVendedores}</p>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">Total de Vendedores</p>
             </div>
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 p-4 text-center">
-              <p className="text-3xl font-bold text-emerald-600">{data.overview.ativos}</p>
-              <p className="text-sm text-muted-foreground mt-1">Ativos</p>
+            <div className="rounded-lg sm:rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 p-3 sm:p-4 text-center">
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-600">{data.overview.ativos}</p>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">Ativos</p>
             </div>
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 text-center">
-              <p className="text-3xl font-bold text-amber-600">{data.overview.pendentes}</p>
-              <p className="text-sm text-muted-foreground mt-1">Pendentes</p>
+            <div className="rounded-lg sm:rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 sm:p-4 text-center">
+              <p className="text-2xl sm:text-3xl font-bold text-amber-600">{data.overview.pendentes}</p>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">Pendentes</p>
             </div>
-            <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-4 text-center">
-              <p className="text-3xl font-bold text-rose-600">{data.overview.bloqueados}</p>
-              <p className="text-sm text-muted-foreground mt-1">Bloqueados</p>
+            <div className="rounded-lg sm:rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-3 sm:p-4 text-center">
+              <p className="text-2xl sm:text-3xl font-bold text-rose-600">{data.overview.bloqueados}</p>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">Bloqueados</p>
             </div>
           </motion.div>
 

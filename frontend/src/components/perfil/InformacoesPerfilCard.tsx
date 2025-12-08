@@ -27,6 +27,9 @@ import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { User, Mail, Phone, Calendar, Loader2, AlertCircle, Save } from "lucide-react";
+import { converterParaBR, formatarDataBR, converterParaUTC, TIMEZONE_BR } from "@/lib/timezone";
+import { format } from "date-fns";
+import { fromZonedTime } from "date-fns-tz";
 
 /**
  * Schema de validação (Zod) para o formulário de perfil.
@@ -48,11 +51,16 @@ const perfilSchema = z.object({
     ),
   dataNascimento: z
     .string()
-    .transform((val) => (val === null || val === "" ? undefined : val))
+    .transform((val) => {
+      if (!val || val.trim() === '') return undefined;
+      // Converte de DD/MM/YYYY para YYYY-MM-DD para validação
+      const parsed = parseDateFromBR(val);
+      return parsed || undefined;
+    })
     .optional()
     .refine(
-      (val) => val === undefined || !isNaN(Date.parse(val)),
-      "Data de nascimento inválida.",
+      (val) => val === undefined || /^\d{4}-\d{2}-\d{2}$/.test(val),
+      "Data de nascimento inválida. Use o formato DD/MM/AAAA.",
     ),
 });
 
@@ -78,27 +86,88 @@ const fetcherPerfil = async (url: string): Promise<DadosPerfilSWR> => {
 };
 
 /**
- * Formata data ISO para formato de input date (YYYY-MM-DD)
+ * Formata data ISO (UTC) para formato brasileiro DD/MM/YYYY no timezone de São Paulo
  */
 const formatDateForInput = (dateString: string | null | undefined): string => {
   if (!dateString) return '';
   
-  // Se já está no formato YYYY-MM-DD, retorna direto
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
-    return dateString;
-  }
-  
-  // Se está no formato ISO completo, extrai apenas a data
   try {
-    const date = new Date(dateString);
-    if (!isNaN(date.getTime())) {
-      return date.toISOString().split('T')[0];
-    }
+    // Converte de UTC para São Paulo e formata como DD/MM/YYYY
+    return formatarDataBR(dateString, 'dd/MM/yyyy');
   } catch (error) {
     console.error('Erro ao formatar data:', error);
+    return '';
   }
+};
+
+/**
+ * Converte data no formato brasileiro DD/MM/YYYY para ISO (YYYY-MM-DD) em UTC
+ */
+const parseDateFromBR = (dateString: string): string | null => {
+  if (!dateString || dateString.trim() === '') return null;
   
-  return '';
+  try {
+    // Remove caracteres não numéricos exceto barras
+    const cleaned = dateString.replace(/[^\d/]/g, '');
+    
+    // Verifica se está no formato DD/MM/YYYY
+    const match = cleaned.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!match) return null;
+    
+    const [, dia, mes, ano] = match;
+    const diaNum = parseInt(dia, 10);
+    const mesNum = parseInt(mes, 10);
+    const anoNum = parseInt(ano, 10);
+    
+    // Validação básica
+    if (diaNum < 1 || diaNum > 31 || mesNum < 1 || mesNum > 12 || anoNum < 1900 || anoNum > 2100) {
+      return null;
+    }
+    
+    // Cria uma string de data no formato ISO para o timezone de São Paulo
+    // Usamos meio-dia (12:00) para evitar problemas de conversão de timezone
+    const dateStringSP = `${anoNum}-${mesNum.toString().padStart(2, '0')}-${dia.toString().padStart(2, '0')}T12:00:00`;
+    
+    // Cria a data assumindo que está no timezone de São Paulo
+    const dateBR = new Date(dateStringSP);
+    
+    // Valida se a data é válida (ex: 31/02/2025 seria inválido)
+    // Verificamos se a data criada mantém os valores corretos
+    const localDay = dateBR.getDate();
+    const localMonth = dateBR.getMonth() + 1;
+    const localYear = dateBR.getFullYear();
+    
+    if (localDay !== diaNum || localMonth !== mesNum || localYear !== anoNum) {
+      // Data inválida (ex: 31/02/2025)
+      return null;
+    }
+    
+    // Converte de São Paulo para UTC usando fromZonedTime
+    const dateUTC = fromZonedTime(dateBR, TIMEZONE_BR);
+    
+    // Formata como YYYY-MM-DD
+    return format(dateUTC, 'yyyy-MM-dd');
+  } catch (error) {
+    console.error('Erro ao fazer parsing da data:', error);
+    return null;
+  }
+};
+
+/**
+ * Aplica máscara DD/MM/YYYY no input
+ */
+const applyDateMask = (value: string): string => {
+  // Remove tudo que não é número
+  const numbers = value.replace(/\D/g, '');
+  
+  // Aplica a máscara
+  if (numbers.length <= 2) {
+    return numbers;
+  } else if (numbers.length <= 4) {
+    return `${numbers.slice(0, 2)}/${numbers.slice(2)}`;
+  } else {
+    return `${numbers.slice(0, 2)}/${numbers.slice(2, 4)}/${numbers.slice(4, 8)}`;
+  }
 };
 
 /**
@@ -363,8 +432,15 @@ export function InformacoesPerfilCard() {
             <Calendar className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-blue-500 transition-colors duration-300 z-10" />
             <input
               id="dataNascimento"
-              type="date"
-              {...register("dataNascimento")}
+              type="text"
+              placeholder="DD/MM/AAAA"
+              maxLength={10}
+              {...register("dataNascimento", {
+                onChange: (e) => {
+                  const masked = applyDateMask(e.target.value);
+                  e.target.value = masked;
+                },
+              })}
               disabled={estaSalvando}
               className={`relative w-full h-14 pl-14 pr-4 text-base font-medium
                          bg-background/60 dark:bg-background/40
@@ -387,6 +463,9 @@ export function InformacoesPerfilCard() {
               </p>
             </div>
           )}
+          <p className="text-xs text-muted-foreground leading-relaxed pl-1">
+            Digite a data no formato <span className="font-mono font-semibold text-foreground">DD/MM/AAAA</span>. Exemplo: <span className="font-mono font-semibold text-foreground">25/12/1990</span>
+          </p>
         </div>
       </div>
 

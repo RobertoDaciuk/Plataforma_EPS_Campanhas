@@ -25,8 +25,7 @@ import { useState, useEffect } from 'react';
 import { X, Loader2, DollarSign, History, AlertCircle } from 'lucide-react';
 import api from '@/lib/axios';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { formatarDataBR } from '@/lib/timezone';
 
 interface HistoricoAlteracao {
   data: string;
@@ -266,9 +265,7 @@ export default function CriarEditarValorReferenciaModal({
                           })()}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {format(new Date((alteracao as any).dataAlteracao ?? (alteracao as any).data), "dd/MM/yyyy 'às' HH:mm", {
-                            locale: ptBR,
-                          })}
+                          {formatarDataBR((alteracao as any).dataAlteracao ?? (alteracao as any).data, "dd/MM/yyyy 'às' HH:mm")}
                           {((alteracao as any).usuario || (alteracao as any).alteradoPor) && ` • ${((alteracao as any).usuario || (alteracao as any).alteradoPor)}`}
                         </p>
                       </div>

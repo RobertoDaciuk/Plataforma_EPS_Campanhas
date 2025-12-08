@@ -7,18 +7,21 @@ import { PrismaService } from '../../prisma/prisma.service';
  */
 @Injectable()
 export class NotificacaoService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   /**
    * Lista até 20 notificações mais recentes do usuário.
    * @param usuarioId - ID do usuário logado (JWT)
    */
   async listar(usuarioId: string) {
-    return this.prisma.notificacao.findMany({
-      where: { usuarioId },
+    console.log(`[NotificacaoService] Listando para usuarioId: ${usuarioId}`);
+    const result = await this.prisma.notificacao.findMany({
+      where: { usuarioId, lida: false },
       orderBy: { dataCriacao: 'desc' },
       take: 20,
     });
+    console.log(`[NotificacaoService] Encontradas: ${result.length}`);
+    return result;
   }
 
   /**

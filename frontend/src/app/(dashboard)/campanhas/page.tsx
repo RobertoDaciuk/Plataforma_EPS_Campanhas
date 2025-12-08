@@ -19,7 +19,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/ContextoAutenticacao"; // CORRIGIDO: Nome do contexto
 import api from "@/lib/axios";
-import { Loader2, Filter } from "lucide-react";
+import { Loader2, Filter, Target, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 
@@ -30,12 +30,12 @@ import SkeletonCampaignCard from "@/components/campanhas/SkeletonCampaignCard";
 /**
  * Tipo de filtro de status
  */
-type FiltroStatus = "ATIVAS" | "CONCLUIDAS" | "EXPIRADAS";
+type FiltroStatus = "ATIVAS" | "CONCLUIDAS";
 
 /**
  * Determina o status atual da campanha baseado nas datas (Lógica Corrigida)
  * * @param campanha - Dados da campanha
- * @returns Status calculado (ATIVA, CONCLUIDA, EXPIRADA, FUTURA)
+ * @returns Status calculado (ATIVA, CONCLUIDA, FUTURA)
  */
 function getStatusCampanha(campanha: Campanha): string {
   const agora = new Date();
@@ -128,7 +128,6 @@ export default function CampanhasPage() {
 
       if (filtroStatus === "ATIVAS") return statusAtual === "ATIVA";
       if (filtroStatus === "CONCLUIDAS") return statusAtual === "CONCLUIDA";
-      if (filtroStatus === "EXPIRADAS") return statusAtual === "EXPIRADA"; // Mantido se o backend usar
 
       return false;
     });
@@ -164,14 +163,51 @@ export default function CampanhasPage() {
           HEADER
           ======================================== */}
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="relative overflow-hidden rounded-3xl p-4 sm:p-6
+                   bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5
+                   border-2 border-primary/30 backdrop-blur-md
+                   shadow-xl shadow-primary/10"
       >
-        <h1 className="text-3xl font-bold">Campanhas</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        {/* Decoração de fundo melhorada */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-primary/20 rounded-full blur-3xl -z-10 animate-pulse" />
+        <div className="absolute bottom-0 left-0 w-72 h-72 bg-primary-light/15 rounded-full blur-3xl -z-10" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-primary/10 rounded-full blur-2xl -z-10" />
+        
+        <div className="relative flex items-center gap-3 sm:gap-4">
+          <motion.div
+            initial={{ scale: 0, rotate: -180 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
+            className="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-primary to-primary/90 
+                       shadow-2xl shadow-primary/40 ring-2 ring-primary/20 flex-shrink-0"
+      >
+            <Target className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+          </motion.div>
+          
+          <div className="flex-1 min-w-0">
+            <motion.h1
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.3, duration: 0.5 }}
+              className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight whitespace-nowrap
+                         bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent"
+            >
+              Campanhas
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.4, duration: 0.5 }}
+              className="text-xs sm:text-sm text-muted-foreground flex items-center gap-2 whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary animate-pulse flex-shrink-0" />
           Participe das campanhas e acumule pontos
-        </p>
+            </motion.p>
+          </div>
+        </div>
       </motion.div>
 
       {/* ========================================
@@ -181,12 +217,12 @@ export default function CampanhasPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1, duration: 0.5 }}
-        className="glass rounded-xl p-2 inline-flex flex-wrap space-x-2"
+        className="glass rounded-xl p-1.5 sm:p-2 w-full flex flex-nowrap gap-1 sm:gap-2 overflow-hidden"
       >
         {/* Aba: Ativas */}
         <button
           onClick={() => setFiltroStatus("ATIVAS")}
-          className={`px-3 py-1 rounded-lg text-xs md:px-4 md:py-2 md:text-sm font-medium transition-all duration-200 ${
+          className={`flex-1 flex items-center justify-center px-2 py-1 sm:px-3 sm:py-1.5 md:px-4 md:py-2 rounded-lg text-[10px] sm:text-xs md:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
             filtroStatus === "ATIVAS"
               ? "bg-primary text-primary-foreground shadow-md"
               : "text-muted-foreground hover:text-foreground hover:bg-accent"
@@ -195,7 +231,7 @@ export default function CampanhasPage() {
           Ativas
           {!isLoading && (
             <span
-              className={`ml-2 px-2 py-0.5 rounded-full text-xs ${
+              className={`ml-1 sm:ml-2 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-xs ${
                 filtroStatus === "ATIVAS"
                   ? "bg-primary-foreground/20"
                   : "bg-muted"
@@ -209,7 +245,7 @@ export default function CampanhasPage() {
         {/* Aba: Concluídas */}
         <button
           onClick={() => setFiltroStatus("CONCLUIDAS")}
-          className={`px-2 py-1 rounded-lg text-xs md:px-4 md:py-2 md:text-sm font-medium transition-all duration-200 ${
+          className={`flex-1 flex items-center justify-center px-2 py-1 sm:px-3 sm:py-1.5 md:px-4 md:py-2 rounded-lg text-[10px] sm:text-xs md:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
             filtroStatus === "CONCLUIDAS"
               ? "bg-primary text-primary-foreground shadow-md"
               : "text-muted-foreground hover:text-foreground hover:bg-accent"
@@ -218,36 +254,13 @@ export default function CampanhasPage() {
           Concluídas
           {!isLoading && (
             <span
-              className={`ml-2 px-2 py-0.5 rounded-full text-xs ${
+              className={`ml-1 sm:ml-2 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-xs ${
                 filtroStatus === "CONCLUIDAS"
                   ? "bg-primary-foreground/20"
                   : "bg-muted"
               }`}
             >
               {contarStatus("CONCLUIDA")}
-            </span>
-          )}
-        </button>
-
-        {/* Aba: Expiradas (Pode ser removida no futuro, mas mantida por agora) */}
-        <button
-          onClick={() => setFiltroStatus("EXPIRADAS")}
-          className={`px-2 py-1 rounded-lg text-xs md:px-4 md:py-2 md:text-sm font-medium transition-all duration-200 ${
-            filtroStatus === "EXPIRADAS"
-              ? "bg-primary text-primary-foreground shadow-md"
-              : "text-muted-foreground hover:text-foreground hover:bg-accent"
-          }`}
-        >
-          Expiradas
-          {!isLoading && (
-            <span
-              className={`ml-2 px-2 py-0.5 rounded-full text-xs ${
-                filtroStatus === "EXPIRADAS"
-                  ? "bg-primary-foreground/20"
-                  : "bg-muted"
-              }`}
-            >
-              {contarStatus("EXPIRADA")}
             </span>
           )}
         </button>
@@ -290,7 +303,6 @@ export default function CampanhasPage() {
                 Não há campanhas{" "}
                 {filtroStatus === "ATIVAS" && "ativas"}
                 {filtroStatus === "CONCLUIDAS" && "concluídas"}
-                {filtroStatus === "EXPIRADAS" && "expiradas"}
                 {" "}no momento.
               </p>
               {filtroStatus !== "ATIVAS" && (

@@ -13,7 +13,7 @@
  * VERSÃO 7.0 - Sistema de Saldo e Pagamentos:
  * - MUDANÇA CRÍTICA: Multiplicador calculado POR ENVIO (baseado em dataEnvio)
  * - MUDANÇA CRÍTICA: Adiciona ao saldo do vendedor/gerente (não cria RelatorioFinanceiro)
- * - MUDANÇA CRÍTICA: Comissão do gerente sobre valor ORIGINAL (sem multiplicador)
+ * - MUDANÇA CRÍTICA: Comissão do gerente sobre valor FINAL (com multiplicador)
  * ============================================================================
  */
 
@@ -219,10 +219,10 @@ export class RecompensaService {
     this.logger.log(
       `[RECURSÃO C${numeroCartela}] 🔄 Disparando análise recursiva para Cartela ${proximaCartela}...`
     );
-    
+
     // ✅ PROVA DE ESCOPO: vendedor.id está sendo passado (via objeto vendedor)
     await this._analisarCartelasRecursivamente(tx, campanha, vendedor, proximaCartela);
-    
+
     this.logger.log(
       `[RECURSÃO C${numeroCartela}] ✅ Análise recursiva concluída para ramificação C${numeroCartela}.`
     );
@@ -324,7 +324,7 @@ export class RecompensaService {
    * MUDANÇAS CRÍTICAS:
    * 1. Calcula multiplicador POR ENVIO (baseado em dataEnvio vs período do evento)
    * 2. Adiciona valores ao SALDO do vendedor (não cria RelatorioFinanceiro)
-   * 3. Comissão do gerente calculada sobre valor ORIGINAL (sem multiplicador)
+   * 3. Comissão do gerente calculada sobre valor FINAL (com multiplicador)
    * 4. Marca envios como pontosAdicionadosAoSaldo = true
    * 5. NÃO marca como pontosLiquidados (financeiro fará isso)
    *
@@ -402,8 +402,8 @@ export class RecompensaService {
     for (const envio of enviosDaCartela) {
       const valorOriginal = envio.valorPontosReaisRecebido
         ? (typeof envio.valorPontosReaisRecebido === 'object' && 'toNumber' in envio.valorPontosReaisRecebido
-            ? (envio.valorPontosReaisRecebido as any).toNumber()
-            : Number(envio.valorPontosReaisRecebido))
+          ? (envio.valorPontosReaisRecebido as any).toNumber()
+          : Number(envio.valorPontosReaisRecebido))
         : 0;
 
       this.logger.log(
@@ -428,8 +428,8 @@ export class RecompensaService {
       if (eventoAtivo) {
         multiplicador = eventoAtivo.multiplicador
           ? (typeof eventoAtivo.multiplicador === 'object' && 'toNumber' in eventoAtivo.multiplicador
-              ? (eventoAtivo.multiplicador as any).toNumber()
-              : Number(eventoAtivo.multiplicador))
+            ? (eventoAtivo.multiplicador as any).toNumber()
+            : Number(eventoAtivo.multiplicador))
           : 1.0;
         nomeEvento = eventoAtivo.nome;
         this.logger.log(
@@ -501,8 +501,8 @@ export class RecompensaService {
 
     const saldoAnteriorVendedorNum = saldoAnteriorVendedor?.saldoPontos
       ? (typeof saldoAnteriorVendedor.saldoPontos === 'object' && 'toNumber' in saldoAnteriorVendedor.saldoPontos
-          ? (saldoAnteriorVendedor.saldoPontos as any).toNumber()
-          : Number(saldoAnteriorVendedor.saldoPontos))
+        ? (saldoAnteriorVendedor.saldoPontos as any).toNumber()
+        : Number(saldoAnteriorVendedor.saldoPontos))
       : 0;
 
     await tx.usuario.update({
@@ -522,12 +522,12 @@ export class RecompensaService {
     // ========================================================================
     const percentual = campanha.percentualGerente
       ? (typeof campanha.percentualGerente === 'object' && 'toNumber' in campanha.percentualGerente
-          ? (campanha.percentualGerente as any).toNumber()
-          : Number(campanha.percentualGerente))
+        ? (campanha.percentualGerente as any).toNumber()
+        : Number(campanha.percentualGerente))
       : 0;
 
     if (percentual > 0 && vendedor.gerente) {
-      const valorComissaoGerente = valorTotalOriginal * percentual; // ✅ Sobre valor ORIGINAL (percentual já está em formato decimal 0.1 = 10%)
+      const valorComissaoGerente = valorTotalFinal * percentual; // ✅ Sobre valor FINAL (com multiplicador)
 
       const saldoAnteriorGerente = await tx.usuario.findUnique({
         where: { id: vendedor.gerente.id },
@@ -536,8 +536,8 @@ export class RecompensaService {
 
       const saldoAnteriorGerenteNum = saldoAnteriorGerente?.saldoPontos
         ? (typeof saldoAnteriorGerente.saldoPontos === 'object' && 'toNumber' in saldoAnteriorGerente.saldoPontos
-            ? (saldoAnteriorGerente.saldoPontos as any).toNumber()
-            : Number(saldoAnteriorGerente.saldoPontos))
+          ? (saldoAnteriorGerente.saldoPontos as any).toNumber()
+          : Number(saldoAnteriorGerente.saldoPontos))
         : 0;
 
       await tx.usuario.update({
@@ -550,7 +550,7 @@ export class RecompensaService {
       this.logger.log(`\n--- SALDO GERENTE ---`);
       this.logger.log(`  Gerente: ${vendedor.gerente.nome} (ID: ${vendedor.gerente.id})`);
       this.logger.log(`  Percentual: ${(percentual * 100).toFixed(0)}%`);
-      this.logger.log(`  Base de Cálculo: R$ ${valorTotalOriginal.toFixed(2)} (ORIGINAL, sem multiplicador)`);
+      this.logger.log(`  Base de Cálculo: R$ ${valorTotalFinal.toFixed(2)} (FINAL, com multiplicador)`);
       this.logger.log(`  Comissão: R$ ${valorComissaoGerente.toFixed(2)}`);
       this.logger.log(`  Saldo Anterior: R$ ${saldoAnteriorGerenteNum.toFixed(2)}`);
       this.logger.log(`  Saldo Novo: R$ ${(saldoAnteriorGerenteNum + valorComissaoGerente).toFixed(2)}`);
@@ -577,7 +577,7 @@ export class RecompensaService {
 
     await tx.notificacao.create({
       data: {
-        mensagem: `🎉 Parabéns! Você completou a Cartela ${numeroCartela} da campanha '${campanha.titulo}'. R$ ${valorTotalFinal.toFixed(2)} adicionados ao seu saldo!${mensagemEventos}`,
+        mensagem: `🎉 Parabéns! Você completou a Cartela ${numeroCartela} da campanha '${campanha.titulo}'. ${Math.floor(valorTotalFinal).toLocaleString('pt-BR')} pontos adicionados ao seu saldo!${mensagemEventos}`,
         usuarioId: vendedor.id,
       },
     });

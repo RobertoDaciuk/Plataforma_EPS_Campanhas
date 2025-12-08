@@ -88,34 +88,35 @@ export function KpiCard({
 
   return (
     <motion.div
-      variants={cardVariantes} // Corrigido
+      variants={cardVariantes}
       className="bg-card/70 backdrop-blur-lg 
-                 border border-border/20 rounded-2xl 
-                 p-5 md:p-6 shadow-lg shadow-black/5"
+                 border border-border/20 rounded-xl sm:rounded-2xl 
+                 p-4 sm:p-5 md:p-6 shadow-lg shadow-black/5
+                 transition-all hover:shadow-xl hover:shadow-black/10"
     >
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-3 sm:mb-4">
         {/* Título */}
-        <span className="text-sm font-medium text-muted-foreground">
+        <span className="text-xs sm:text-sm font-medium text-muted-foreground line-clamp-2 flex-1 pr-2">
           {titulo}
         </span>
         {/* Ícone */}
         <div
-          className={`p-2 bg-background rounded-full ${corValor} bg-opacity-50`}
+          className={`p-1.5 sm:p-2 bg-background rounded-full ${corValor} bg-opacity-50 flex-shrink-0`}
         >
-          <Icone className="w-5 h-5" />
+          <Icone className="w-4 h-4 sm:w-5 sm:h-5" />
         </div>
       </div>
 
       <div className="flex items-baseline gap-2">
         {/* Valor Principal */}
-        <h3 className={`text-3xl md:text-4xl font-bold ${corValor}`}>
+        <h3 className={`text-2xl sm:text-3xl md:text-4xl font-bold ${corValor} break-words`}>
           {valor}
         </h3>
       </div>
 
       {/* Descrição Opcional */}
       {descricao && (
-        <p className="text-xs text-muted-foreground mt-2">{descricao}</p>
+        <p className="text-xs text-muted-foreground mt-1.5 sm:mt-2 line-clamp-2">{descricao}</p>
       )}
     </motion.div>
   );
